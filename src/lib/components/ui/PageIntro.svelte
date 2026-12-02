@@ -97,7 +97,17 @@
 			top: 50%;
 			right: auto;
 			left: calc(100% + 1rem);
-			width: min(20rem, calc(100vw - 55rem - 5rem));
+			/* Ends inside the shell, which is narrower beside a pattern rail. */
+			width: min(
+				20rem,
+				calc(
+					min(
+							100vw - 2 * var(--shell-margin) - var(--rail-w) - var(--rail-gap),
+							var(--content-width)
+						) -
+						55rem - 2rem
+				)
+			);
 			translate: 0 -50%;
 			/* Clear of the text here, so it can be a little stronger. */
 			--ornament-opacity: 0.18;

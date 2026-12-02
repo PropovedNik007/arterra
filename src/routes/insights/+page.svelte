@@ -62,8 +62,8 @@
 			</p>
 		</div>
 		<dl class="stats stat-list">
-			{#each stats as stat (stat.label)}
-				<div class="stat">
+			{#each stats as stat, index (stat.label)}
+				<div class="stat reveal" style:--reveal-shift={index}>
 					<dt class="stat-label">{stat.label}</dt>
 					<dd class="stat-value">{stat.value}</dd>
 				</div>
@@ -100,7 +100,9 @@
 				<a href="#graph">knowledge graph</a> above.
 			</p>
 		</div>
-		<WorkSankey graphData={data.graphData} title="Domains, fields and projects" />
+		<div class="reveal reveal-tall">
+			<WorkSankey graphData={data.graphData} title="Domains, fields and projects" />
+		</div>
 	</section>
 
 	<section id="skills" class="insight" aria-labelledby="skills-title">
@@ -109,7 +111,7 @@
 			<p>Where experience and interest line up — and where they don't.</p>
 		</div>
 		<div class="skills-layout">
-			<div class="skills-copy">
+			<div class="skills-copy reveal reveal-tall">
 				<p>
 					Two self-assessed scores per area, from 0 to {cv.radar.max}: how much hands-on
 					<strong>experience</strong> I have, and how much <strong>interest</strong> I have in doing more
@@ -123,7 +125,7 @@
 					>Experience and toolkit on the About page <span aria-hidden="true">→</span></a
 				>
 			</div>
-			<div class="skills-chart">
+			<div class="skills-chart reveal reveal-tall" style:--reveal-shift="1">
 				<SkillsRadar radar={cv.radar} />
 			</div>
 		</div>
@@ -137,7 +139,7 @@
 				combined totals, and my public repositories. Each snapshot carries its own date.
 			</p>
 		</div>
-		<div class="github-stack">
+		<div class="github-stack reveal reveal-tall">
 			<OrgActivity data={data.privateWork} headingLevel={3} />
 			<GithubDashboard data={data.github} headingLevel={3} />
 		</div>

@@ -32,8 +32,8 @@
 			</p>
 		</div>
 		<ul class="discipline-grid">
-			{#each data.disciplines as discipline (discipline.id)}
-				<li>
+			{#each data.disciplines as discipline, index (discipline.id)}
+				<li class="reveal" style:--reveal-shift={index % 2}>
 					<a class:empty={!discipline.count} href={sitePath(discipline.path)}>
 						<span class="icon" aria-hidden="true">{discipline.icon}</span>
 						<div class="text">

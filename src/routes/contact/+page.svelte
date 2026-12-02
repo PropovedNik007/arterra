@@ -57,21 +57,21 @@
 			<p class="eyebrow">A useful first message</p>
 			<h2>Three details are enough.</h2>
 			<ol>
-				<li>
+				<li class="reveal" style:--reveal-shift="0">
 					<span class="index-num">01</span>
 					<div>
 						<strong>The outcome</strong>
 						<p>What should work when we are done?</p>
 					</div>
 				</li>
-				<li>
+				<li class="reveal" style:--reveal-shift="1">
 					<span class="index-num">02</span>
 					<div>
 						<strong>The current constraint</strong>
 						<p>Data, model quality, delivery, time, or something else?</p>
 					</div>
 				</li>
-				<li>
+				<li class="reveal" style:--reveal-shift="2">
 					<span class="index-num">03</span>
 					<div>
 						<strong>The next decision</strong>
@@ -90,8 +90,10 @@
 			</div>
 		</section>
 		<section class="channels" aria-label="Contact channels">
-			{#each contacts as contact (contact.label)}
+			{#each contacts as contact, index (contact.label)}
 				<a
+					class="reveal"
+					style:--reveal-shift={index}
 					href={contact.href}
 					target={contact.href.startsWith('http') ? '_blank' : undefined}
 					rel={contact.href.startsWith('http') ? 'noopener noreferrer' : undefined}
@@ -148,8 +150,11 @@
 		margin: 0.25rem 0 0;
 		color: var(--color-text-muted);
 	}
+	/* Clip, not hide: overflow: hidden would make this a scroll container
+	   and capture the channels' view() reveal timelines (app.css, .reveal). */
 	.channels {
 		overflow: hidden;
+		overflow: clip;
 	}
 	.channels a {
 		display: grid;

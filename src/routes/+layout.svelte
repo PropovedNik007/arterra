@@ -4,6 +4,8 @@
 	import Header from '#lib/components/layout/Header.svelte';
 	import Footer from '#lib/components/layout/Footer.svelte';
 	import SiteEffects from '#lib/components/effects/SiteEffects.svelte';
+	import PatternRail from '#lib/components/ui/PatternRail.svelte';
+	import { railForRoute } from '#lib/design/rails/routes.js';
 	import { cv } from '#lib/content/cv.js';
 	import {
 		CITY,
@@ -17,6 +19,7 @@
 	let { children } = $props();
 	// route.id is base-independent; `base` is relative ('.') during prerender.
 	let isRetro = $derived(page.route.id === '/retro');
+	let rail = $derived(railForRoute(page.route.id));
 
 	const alumniOf = cv.education
 		.filter((entry) => entry.degree.startsWith('MSc') || entry.degree.startsWith('BSc'))
@@ -107,8 +110,13 @@
 	{@html jsonLdScript(siteSchema)}
 </svelte:head>
 
-<div class="app">
+<div class="app" class:has-rail={Boolean(rail)}>
 	{#if !isRetro}<Header />{/if}
+	<!-- The section's rug runner down the right margin; weaves in again when
+	     the section changes. -->
+	{#if rail}
+		{#key rail}<PatternRail name={rail} />{/key}
+	{/if}
 	<!-- Skip-link target: the header's first focusable link points at #main. -->
 	<main id="main" tabindex="-1">
 		{@render children()}
@@ -120,6 +128,12 @@
 
 <style>
 	.app {
+		/* Own stacking context above the body's background, so the pattern
+		   rail (z-index -1) paints behind the page's content but not behind
+		   the page itself. */
+		isolation: isolate;
+		/* Lets the rail fade out against the footer's view timeline. */
+		timeline-scope: --site-footer;
 		display: flex;
 		flex-direction: column;
 		min-height: 100vh;

@@ -1,21 +1,44 @@
 <script>
 	import { sitePath } from '#lib/paths.js';
-	import LandingCanvas from '../components/LandingCanvas.svelte';
-	import ToolpathOrnament from '#lib/components/ui/ToolpathOrnament.svelte';
-	import heroToolpath from '#lib/design/ornaments/hero.json';
+	import HelixHero from '#lib/components/hero/helix/HelixHero.svelte';
+	import { nameLines } from '#lib/components/hero/helix/letters.js';
 	import ContentCard from '#lib/components/cards/ContentCard.svelte';
 	import GraphView from '#lib/graph/GraphView.svelte';
 	import SkillsRadar from '#lib/components/charts/SkillsRadar.svelte';
+	import { onDestroy } from 'svelte';
+	import PrintHeadTabs from '#lib/components/ui/PrintHeadTabs.svelte';
+	import { PRINT_CLASS } from '#lib/design/effects/printReveal.js';
 	import { cv, cvProjectPath } from '#lib/content/cv.js';
 
 	let { data } = $props();
 
+	/** The name as letter spans (one line per word), for the hero's letter motion. */
+	const nameLetters = nameLines(cv.name);
+	/** The hero's scroll runway (the hold, where motion runs) and its sticky stage. */
+	/** @type {HTMLElement | undefined} */
+	let landing = $state();
+	/** @type {HTMLDivElement | undefined} */
+	let stage = $state();
+	/** @type {HTMLElement | undefined} */
+	let heroName = $state();
+	/** @type {HTMLDivElement | undefined} */
+	let flow = $state();
+	/** @type {HTMLDivElement | undefined} */
+	let universe = $state();
+	/** The hero scene's status (HelixHero.svelte): the canvas shows once it is 'ready'. */
+	let heroStatus = $state(/** @type {'static' | 'loading' | 'ready' | 'fallback'} */ ('static'));
+
 	const tabs = ['Projects', 'Education', 'Work Experience', 'Skills'];
 	let activeTab = $state('Projects');
 	/** @type {HTMLDivElement | undefined} */
-	let tabAnchor;
-	/** @type {HTMLButtonElement[]} */
-	const tabButtons = $state([]);
+	let tabAnchor = $state();
+	/** The panel just left by a printed switch: it fades out in place, out of flow. */
+	let leaving = $state(/** @type {string | null} */ (null));
+	let leaveAt = $state({ top: 0, left: 0 });
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let leaveTimer;
+	/** @type {number | undefined} */
+	let scrollFrame;
 
 	/**
 	 * @param {number} count
@@ -84,34 +107,115 @@
 		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	}
 
-	/** @param {string} tab */
-	function selectTab(tab) {
+	/**
+	 * Show a tab's panel and bring the tab bar to the top of the flow. With
+	 * `print`, PrintHeadTabs prints the new panel in under its beam, so the
+	 * old one fades out where it was, and a stuck bar jumps (rather than
+	 * scrolls) to the new panel's top so the beam lines up with it at once.
+	 * @param {string} tab
+	 * @param {{ print: boolean }} options
+	 */
+	function selectTab(tab, { print }) {
+		const previous = activeTab;
+		const changed = tab !== previous;
+		const anchorTop = tabAnchor?.getBoundingClientRect().top ?? 0;
+		const headerHeight = tabAnchor
+			? parseFloat(getComputedStyle(tabAnchor).scrollMarginTop) || 0
+			: 0;
+		const stuck = anchorTop < headerHeight - 1;
+		if (changed && print) {
+			// The panel print shows its own heading: the scroll-in heading
+			// print must not hide it a second time.
+			for (const heading of document
+				.getElementById(panelId(tab))
+				?.querySelectorAll(`.${PRINT_CLASS.armed}`) ?? []) {
+				heading.classList.remove(PRINT_CLASS.armed, PRINT_CLASS.nozzle, PRINT_CLASS.printing);
+			}
+			leave(previous, stuck ? anchorTop - headerHeight : 0);
+		}
 		activeTab = tab;
-		requestAnimationFrame(() =>
+		if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
+		scrollFrame = requestAnimationFrame(() => {
+			scrollFrame = undefined;
 			tabAnchor?.scrollIntoView({
-				behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+				behavior: prefersReducedMotion() || (print && stuck) ? 'instant' : 'smooth',
 				block: 'start'
-			})
-		);
+			});
+		});
 	}
 
 	/**
-	 * WAI-ARIA tabs with automatic activation: arrows wrap, Home/End jump to the ends.
-	 * @param {KeyboardEvent} event
-	 * @param {number} index
+	 * Keep the old panel on screen, out of flow, while it fades: `shift` is
+	 * how far the page is about to jump, so it stays where the eye left it.
+	 * @param {string} tab
+	 * @param {number} shift
 	 */
-	function onTabKeydown(event, index) {
-		/** @type {number | undefined} */
-		let next;
-		if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-		else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
-		else if (event.key === 'Home') next = 0;
-		else if (event.key === 'End') next = tabs.length - 1;
-		if (next === undefined) return;
-		event.preventDefault();
-		activeTab = tabs[next];
-		tabButtons[next]?.focus();
+	function leave(tab, shift) {
+		const panel = document.getElementById(panelId(tab));
+		if (!panel || panel.hidden) return;
+		leaveAt = { top: panel.offsetTop + shift, left: panel.offsetLeft };
+		leaving = tab;
+		clearTimeout(leaveTimer);
+		leaveTimer = setTimeout(endLeave, 700);
 	}
+
+	function endLeave() {
+		clearTimeout(leaveTimer);
+		leaving = null;
+	}
+
+	/** @param {AnimationEvent} event */
+	function onPanelAnimationEnd(event) {
+		if (event.target === event.currentTarget && event.animationName.endsWith('panel-leave')) {
+			endLeave();
+		}
+	}
+
+	/**
+	 * The hold (CSS: the runway's spacer) comes and goes with the scene: on
+	 * from the first paint where it can run, off for a scene that fails or
+	 * loses its context and in the G-code view. When it switches while the
+	 * tab section is on screen, keep that content where it was, unless the
+	 * browser's own scroll anchoring already has.
+	 */
+	$effect(() => {
+		const runway = landing;
+		const hero = stage;
+		const anchor = tabAnchor;
+		if (!runway || !hero || !anchor) return;
+		const holding = () => runway.offsetHeight - hero.offsetHeight > 1;
+		let held = holding();
+		let lastY = window.scrollY;
+		let lastHeight = runway.offsetHeight;
+		const onScroll = () => {
+			lastY = window.scrollY;
+		};
+		const observer = new ResizeObserver(() => {
+			const height = runway.offsetHeight;
+			const delta = height - lastHeight;
+			lastHeight = height;
+			const now = holding();
+			if (now === held) return;
+			held = now;
+			const y = window.scrollY;
+			// Scroll anchoring moved the page with the change already.
+			if (Math.abs(y - lastY - delta) < 2) return;
+			// Where the tab anchor was on screen before the change.
+			const before = anchor.getBoundingClientRect().top + (y - lastY) - delta;
+			if (before < window.innerHeight) window.scrollTo({ top: lastY + delta, behavior: 'instant' });
+		});
+		observer.observe(runway);
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('scroll', onScroll);
+		};
+	});
+
+	onDestroy(() => {
+		clearTimeout(leaveTimer);
+		if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
+	});
 
 	/** @param {string} tab */
 	function tabId(tab) {
@@ -132,67 +236,102 @@
 	/>
 </svelte:head>
 
-<div class="tab-flow">
-	<section class="landing" data-no-nozzle>
-		<LandingCanvas />
-		<div class="hero-ornament">
-			<ToolpathOrnament preset="hero" toolpath={heroToolpath} animate />
-		</div>
-		<div class="shell hero-inner">
-			<div class="name-header">
-				<p class="eyebrow">{cv.headline} · {cv.location}</p>
-				<h1>Artur<br />Sogomonyan</h1>
-			</div>
-			<div class="description">
-				{#each cv.focus as item (item)}<p>{item}</p>{/each}
-				<div class="hero-actions">
-					<a class="button light" href={sitePath('/projects')}>Explore projects</a>
-					<a class="button glass" href={sitePath('/contact')}>Get in touch</a>
-					<a class="button glass" href={cv.pdf.href} target="_blank" rel="noopener noreferrer"
-						>{cv.pdf.label} ({cv.pdf.note}) <span aria-hidden="true">↗</span></a
-					>
+<div class="tab-flow" data-hero={heroStatus} bind:this={flow}>
+	<!-- The universe behind the hero and the tab section: a static starfield
+	     (no JS, reduced motion, no WebGL, context lost), and over it the one
+	     WebGL canvas of the page once its scene is ready. Sticky to the
+	     window while the flow is on screen; it leaves with the flow. -->
+	<div class="universe-track" aria-hidden="true">
+		<div class="universe" bind:this={universe}></div>
+	</div>
+	<!-- The hero is a scroll runway where motion runs: its stage (one window)
+	     holds still while the scene scrubs (the stars rain, the camera pulls
+	     back and tilts up, the nebula dims and the sign recedes until it is
+	     gone) and the copy slides up and fades; then the stage leaves, the
+	     camera flies past the station behind the tab bar and the bar comes in
+	     (PrintHeadTabs, `rise`) as the rain settles into the still universe. Without that motion (no JS, reduced motion, no WebGL, the
+	     G-code view, print) there is no hold: the hero, then the tab bar. -->
+	<section class="landing" data-no-nozzle bind:this={landing}>
+		<div class="stage" bind:this={stage}>
+			<!-- Background: the static photo and sign, replaced by the WebGL Eye
+			     of the Helix where it can run (HelixHero.svelte; its canvas is the
+			     universe above, behind this section). -->
+			<HelixHero
+				landing={stage}
+				runway={landing}
+				name={heroName}
+				{universe}
+				{flow}
+				bind:status={heroStatus}
+			/>
+			<div class="scroll-cue scroll-drift" aria-hidden="true"><span></span></div>
+			<div class="shell hero-inner scroll-drift">
+				<div class="hero-copy">
+					<p class="eyebrow">{cv.headline} · {cv.location}</p>
+					<!-- Letter spans for the hero's hover and hold motion; the accessible
+				     name is the label. data-no-print: the layer-print reveal leaves it alone. -->
+					<h1 bind:this={heroName} aria-label={cv.name} data-no-print>
+						{#each nameLetters as line, index (index)}{#if index > 0}<br />{/if}<span
+								class="name-line"
+								aria-hidden="true"
+								>{#each line as letter (letter.index)}<span class="l-outer"
+										><span class="l-inner">{letter.char}</span></span
+									>{/each}</span
+							>{/each}
+					</h1>
+					<ul class="focus" aria-label="Focus areas">
+						{#each cv.focus as item (item)}<li>{item}</li>{/each}
+					</ul>
+					<div class="hero-actions">
+						<a class="button light" href={sitePath('/projects')}>Explore projects</a>
+						<a class="button glass" href={sitePath('/contact')}>Get in touch</a>
+						<a class="button glass" href={cv.pdf.href} target="_blank" rel="noopener noreferrer"
+							>{cv.pdf.label} ({cv.pdf.note}) <span aria-hidden="true">↗</span></a
+						>
+					</div>
 				</div>
 			</div>
 		</div>
 	</section>
 
 	<div class="tab-anchor" bind:this={tabAnchor} aria-hidden="true"></div>
-	<div class="tab-menu" role="tablist" aria-label="Portfolio sections">
-		{#each tabs as tab, index (tab)}
-			<button
-				bind:this={tabButtons[index]}
-				id={tabId(tab)}
-				type="button"
-				role="tab"
-				class:active={activeTab === tab}
-				aria-selected={activeTab === tab}
-				aria-controls={panelId(tab)}
-				tabindex={activeTab === tab ? 0 : -1}
-				onclick={() => selectTab(tab)}
-				onkeydown={(event) => onTabKeydown(event, index)}
-			>
-				{tab}
-			</button>
-		{/each}
-	</div>
+	<PrintHeadTabs
+		{tabs}
+		active={activeTab}
+		{tabId}
+		{panelId}
+		onselect={selectTab}
+		rise={heroStatus !== 'fallback'}
+	/>
 
 	<!-- Every panel is server-rendered and the inactive ones are hidden, so each
 	     tab's content (including the Skills radar and its table) is in the
-	     prerendered HTML; the tabs only switch which one is shown. -->
-	{#each tabs as tab (tab)}
+	     prerendered HTML; the tabs only switch which one is shown. A switch
+	     prints the new panel in (PrintHeadTabs), so its heading skips the
+	     separate heading print (data-no-print); the first panel's keeps it.
+	     The panel left behind fades out in place (.leaving, out of flow). -->
+	{#each tabs as tab, index (tab)}
 		<div
 			id={panelId(tab)}
 			class="shell page tab-section"
+			class:leaving={leaving === tab}
+			style:top={leaving === tab ? `${leaveAt.top}px` : undefined}
+			style:left={leaving === tab ? `${leaveAt.left}px` : undefined}
 			role="tabpanel"
-			tabindex="0"
+			tabindex={leaving === tab ? -1 : 0}
 			aria-labelledby={tabId(tab)}
-			hidden={activeTab !== tab}
+			aria-hidden={leaving === tab || undefined}
+			inert={leaving === tab}
+			hidden={activeTab !== tab && leaving !== tab}
+			onanimationend={onPanelAnimationEnd}
 		>
 			<div class="tab-content">
 				<div class="section-heading">
 					<div>
 						<p class="eyebrow">Portfolio / {tab}</p>
-						<h2>{tab === 'Projects' ? 'Selected projects' : tab}</h2>
+						<h2 data-no-print={index > 0 || undefined}>
+							{tab === 'Projects' ? 'Selected projects' : tab}
+						</h2>
 					</div>
 					{#if tab === 'Projects'}
 						<a href={sitePath('/projects')}>All {data.counts.projects} projects →</a>
@@ -207,8 +346,8 @@
 					</div>
 				{:else if tab === 'Education'}
 					<div class="timeline-grid">
-						{#each cv.education as entry (entry.id)}
-							<article>
+						{#each cv.education as entry, index (entry.id)}
+							<article class="reveal" style:--reveal-shift={index % 2}>
 								<span class="cv-period">{entry.period}</span>
 								<h3>{entry.degree}</h3>
 								<b>{entry.school}</b>
@@ -223,8 +362,12 @@
 					</div>
 				{:else if tab === 'Work Experience'}
 					<div class="timeline-grid">
-						{#each cv.experience as entry (entry.id)}
-							<article class:current={entry.current}>
+						{#each cv.experience as entry, index (entry.id)}
+							<article
+								class="reveal"
+								class:current={entry.current}
+								style:--reveal-shift={index % 2}
+							>
 								{#if entry.current}
 									<span class="badge">Current</span>
 								{:else}
@@ -245,8 +388,8 @@
 					<div class="skills-layout">
 						<div class="skills-lists">
 							<div class="skill-grid">
-								{#each Object.entries(cv.skills) as [group, values] (group)}
-									<article>
+								{#each Object.entries(cv.skills) as [group, values], index (group)}
+									<article class="reveal" style:--reveal-shift={index % 2}>
 										<h3>{group}</h3>
 										<ul>
 											{#each values as value (value)}<li class="tag-chip md">{value}</li>{/each}
@@ -299,7 +442,7 @@
 				<h2>Work, making, and movement.</h2>
 			</div>
 		</div>
-		<div class="channel-grid">
+		<div class="channel-grid reveal">
 			{#each channels as channel (channel.path)}
 				<a href={sitePath(channel.path)}>
 					<span class="index-num">{channel.number}</span>
@@ -315,110 +458,307 @@
 
 <style>
 	.tab-flow {
-		--tab-height: 5rem;
+		--tab-height: 5.5rem;
+		/* Deep space, shared by the hero's night and the universe below it. */
+		--space-ground: #02080d;
+		/* Calm glass for the tab section's surfaces over the universe. */
+		--space-glass: color-mix(in srgb, var(--color-bg-raised) 90%, transparent);
+		--space-glass-border: color-mix(in srgb, var(--color-heading) 9%, transparent);
 		position: relative;
+		/* The hero runway's view timeline, for the tab bar beside it
+		   (PrintHeadTabs, `rise`) as well as the hero copy inside it. */
+		timeline-scope: --hero-runway;
+	}
+	/* The universe spans the whole flow (hero and tab section) without
+	   joining its stacking: it paints in .app's negative layer, below the
+	   pattern rail (z-index -1), so the kilim runs down the right edge over
+	   space; the hero (isolated, opaque) covers both, and the tab panels
+	   paint above everything. */
+	.universe-track {
+		position: absolute;
+		inset: 0;
+		z-index: -2;
+		pointer-events: none;
+	}
+	/* One window tall (the large viewport, so a phone's collapsing URL bar
+	   never resizes the canvas), stuck to the top while the flow is on
+	   screen. The static starfield: three tiled layers of small stars and
+	   a faint warm haze, on the hero's night. */
+	.universe {
+		position: sticky;
+		top: 0;
+		height: 100vh;
+		height: 100lvh;
+		overflow: hidden;
+		background:
+			radial-gradient(1px 1px at 23px 41px, rgb(255 244 228 / 0.75), transparent),
+			radial-gradient(1px 1px at 131px 97px, rgb(190 210 255 / 0.6), transparent),
+			radial-gradient(1.5px 1.5px at 187px 173px, rgb(255 236 214 / 0.7), transparent),
+			radial-gradient(1px 1px at 71px 151px, rgb(255 255 255 / 0.45), transparent),
+			radial-gradient(1px 1px at 61px 23px, rgb(255 255 255 / 0.4), transparent),
+			radial-gradient(1px 1px at 211px 63px, rgb(255 176 140 / 0.5), transparent),
+			radial-gradient(1px 1px at 151px 241px, rgb(255 255 255 / 0.35), transparent),
+			radial-gradient(
+				ellipse 70% 55% at 78% 30%,
+				color-mix(in srgb, var(--accent-coral) 7%, transparent),
+				transparent 70%
+			),
+			var(--space-ground);
+		background-size:
+			240px 240px,
+			240px 240px,
+			240px 240px,
+			170px 190px,
+			290px 260px,
+			310px 330px,
+			330px 290px,
+			100% 100%,
+			auto;
+	}
+	.universe :global(canvas) {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		transition: opacity 450ms ease;
+	}
+	[data-hero='ready'] .universe :global(canvas) {
+		opacity: 1;
+	}
+	/* The flow's end melts into the page below instead of a hard edge. */
+	.universe-track::after {
+		content: '';
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		height: min(14rem, 30vh);
+		background: linear-gradient(transparent, var(--color-bg));
 	}
 	.landing {
-		/* The hero's own cool palette over the space photo (fixed, like the
-		   image): name, role list and eyebrow. */
+		/* The hero's own cool palette over the space photo: name, role list
+		   and eyebrow. */
 		--hero-fg: #d4e0e6;
 		--hero-muted: #9fb0b9;
 		--hero-accent: #9cd9f9;
-		/* The name's type size and the hero's vertical padding, shared with the
-		   eternity sign so it can centre on the name. */
-		--name-size: clamp(4rem, 8vw, 7rem);
+		/* The night behind the photo, shown wherever a drifting layer leaves
+		   the hero's box uncovered. */
+		--hero-ground: var(--space-ground);
 		--hero-pad-top: clamp(6rem, 12vh, 8rem);
 		--hero-pad-bottom: clamp(2.5rem, 7vh, 5rem);
-		/* The sign's box: as tall as the hero, at most 60% of its width. */
-		--sign-size: min(1.02 * (100dvh - var(--tab-height)), 60vw);
-		/* Centred on the name: the shell's left edge plus half the width of
-		   "Sogomonyan" (5.72em), and the middle of the padded grid row. */
-		--disc-x: calc((100% - min(100% - 2rem, var(--content-width))) / 2 + 2.86 * var(--name-size));
-		--disc-y: calc((var(--hero-pad-top) + 100% - var(--hero-pad-bottom)) / 2);
-		--disc-r: calc(0.5 * var(--sign-size));
+		/* The eternity sign's box (static ornament, WebGL sign and the photo's
+		   Helix eye all frame on it, HelixHero.svelte). Wide screens: right of
+		   the copy, the ring (0.902 of the box) about 0.6 of the hero's
+		   height, the eye's edge on the shell's right edge; --disc-y is in
+		   container units because the photo is sized against it in both axes. */
+		--sign-size: min(0.66 * 100svh, 40vw);
+		--disc-x: calc(var(--shell-left) + var(--shell-width) - 0.55 * var(--sign-size));
+		--disc-y: 48cqh;
+		/* What the copy column leaves for the sign and its eye. */
+		--sign-room: calc(1.09 * var(--sign-size) + var(--space-6));
+		/* Night over the scene behind the copy (HelixHero.svelte, .scrim). */
+		--scrim:
+			linear-gradient(
+				90deg,
+				color-mix(in srgb, var(--hero-ground) 74%, transparent) 0%,
+				color-mix(in srgb, var(--hero-ground) 40%, transparent) 38%,
+				transparent 62%
+			),
+			linear-gradient(
+				0deg,
+				color-mix(in srgb, var(--hero-ground) 60%, transparent),
+				transparent 30%
+			);
+		/* Where the stage scrolls out over the running scene (no hold), the
+		   scrim's bottom edge fades out over this (HelixHero.svelte). */
+		--scrim-feather: clamp(5rem, 18vh, 11rem);
+		/* How long the stage holds while the scene scrubs (the runway's
+		   spacer, only where that motion runs, below). */
+		--hold: 100lvh;
 		position: relative;
-		min-height: calc(100vh - var(--tab-height));
-		min-height: calc(100dvh - var(--tab-height));
 		margin-top: calc(-1 * var(--header-h));
+		view-timeline: --hero-runway block;
+		/* Scroll depth without the hold: the text drifts with CSS (app.css,
+		   .scroll-drift) over the hero's own height, at rest at scroll 0 and
+		   done as the hero leaves. */
+		--drift-range: 100lvh;
+	}
+	/* The first screen is the hero alone, at every size: the stage fills the
+	   large viewport (a phone's URL bar never resizes it), and its content
+	   is laid out in the small one, so nothing hides under that bar. */
+	.stage {
+		position: relative;
+		/* Its own stacking context: the scene's layers and the text never
+		   interleave with the header or the tab bar. */
+		isolation: isolate;
+		min-height: 100vh;
+		min-height: 100lvh;
 		overflow: hidden;
-		background:
-			linear-gradient(90deg, rgba(2, 8, 13, 0.32), rgba(2, 8, 13, 0.2)),
-			url('../lib/images/space.jpg') center / cover;
+		background: var(--hero-ground);
+		transition: background-color 450ms ease;
 	}
-	.landing::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: 0;
-		background: linear-gradient(180deg, rgba(2, 7, 11, 0.08), rgba(2, 7, 11, 0.5));
-		pointer-events: none;
-	}
-	/* Arevakhach drawn as a printed layer, behind the hero text and above the
-	   photo and its scrim, framing the name beside the nebula rather than
-	   dissolving into it. */
-	.hero-ornament {
-		position: absolute;
-		top: var(--disc-y);
-		left: var(--disc-x);
-		z-index: 1;
-		width: var(--sign-size);
-		height: var(--sign-size);
-		translate: -50% -50%;
-		pointer-events: none;
-	}
-	.hero-ornament :global(.toolpath-ornament) {
-		--ornament-z: 0;
-		/* The month's ink, lighter and stronger than elsewhere, since only the
-		   eyebrow and the name sit on it. Over the brightest photo pixel there,
-		   a full stroke in the lightest month ink (May) still leaves the eyebrow
-		   at 4.9:1 and the name at 5.6:1 (1440×900); the role list and buttons sit outside
-		   the sign. */
-		--ornament-shade: 80%;
-		--ornament-opacity: 0.4;
-	}
-	/* One line texture per area: the network canvas fades to a hint inside
-	   the sign's disc and keeps full strength in the sky around it. */
-	.landing :global(#demo-canvas) {
-		-webkit-mask-image: radial-gradient(
-			circle at var(--disc-x) var(--disc-y),
-			rgb(0 0 0 / 0.3) 0 calc(var(--disc-r) * 0.85),
-			#000 calc(var(--disc-r) * 1.05)
-		);
-		mask-image: radial-gradient(
-			circle at var(--disc-x) var(--disc-y),
-			rgb(0 0 0 / 0.3) 0 calc(var(--disc-r) * 0.85),
-			#000 calc(var(--disc-r) * 1.05)
-		);
+	/* With the scene ready, its canvas behind the hero is the ground. */
+	[data-hero='ready'] .stage {
+		background-color: transparent;
 	}
 	.hero-inner {
 		position: relative;
 		z-index: 2;
 		display: grid;
-		min-height: calc(100vh - var(--tab-height));
-		min-height: calc(100dvh - var(--tab-height));
-		grid-template-columns: 1.15fr 0.85fr;
-		align-items: center;
-		gap: clamp(2rem, 7vw, 7rem);
+		min-height: 100vh;
+		min-height: 100svh;
+		align-content: center;
 		padding: var(--hero-pad-top) 0 var(--hero-pad-bottom);
+		/* The nearest layer: leaves a little faster than the page (in place at
+		   scroll 0). On wide screens it also fades a little, but only over the
+		   last 45% of the range, so the buttons stay fully opaque while the
+		   hero still fills most of the screen. */
+		--drift-y: calc(-0.14 * var(--drift-range));
+		--hero-fade-start: calc(0.55 * var(--drift-range));
+		--hero-fade-to: 0.55;
 	}
-	.name-header,
-	.description > * {
+	/* One column left of the sign: eyebrow, name, roles, buttons. A container,
+	   so the name is sized to the room it has. */
+	.hero-copy {
+		max-width: calc(100% - var(--sign-room));
+		container-type: inline-size;
+	}
+	/* A quiet scroll cue under the hero on wide screens, only where scroll
+	   motion runs; it fades out over the first scroll steps. */
+	.scroll-cue {
+		display: none;
+	}
+	@supports (animation-timeline: view()) {
+		@media screen and (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+			/* Without the hold: a second, opacity-only animation beside the
+			   drift (app.css), on the same root scroll timeline; only the name
+			   and range lists are set so the timeline and fill from
+			   .scroll-drift still apply. */
+			.hero-inner {
+				animation-name: scroll-drift, hero-fade;
+				animation-range:
+					0 var(--drift-range),
+					var(--hero-fade-start) var(--drift-range);
+			}
+			.scroll-cue {
+				--cue-width: 1px;
+				--cue-duration: 2.4s;
+				position: absolute;
+				bottom: clamp(var(--space-4), 3vh, var(--space-6));
+				left: 50%;
+				z-index: 2;
+				display: block;
+				width: var(--cue-width);
+				height: var(--space-7);
+				margin-left: calc(-0.5 * var(--cue-width));
+				overflow: hidden;
+				background: color-mix(in srgb, var(--hero-fg) 22%, transparent);
+				pointer-events: none;
+				--drift-range: 30vh;
+				--drift-opacity: 0;
+			}
+			.scroll-cue span {
+				display: block;
+				width: 100%;
+				height: 40%;
+				background: linear-gradient(transparent, var(--hero-accent));
+				animation: cue-run var(--cue-duration) var(--ease-out) infinite;
+			}
+		}
+	}
+	/* The hold: where scripts run, motion is welcome, the window is tall
+	   enough for the hero to fit it (not a phone on its side), the scene has
+	   not failed and the G-code view is off (the same conditions as the tab
+	   bar's rise, PrintHeadTabs.svelte), the runway grows by --hold and the
+	   stage sticks to the top of the window over it. Over the hold the copy
+	   slides up and fades out (hidden at the end, so its links leave the tab
+	   order until the page is scrolled back); the scene scrubs over the same
+	   hold (motion.js). Its one owner is this CSS. Gated like the bar's
+	   rise, so an engine never gets the hold without the rise. */
+	@supports (animation-timeline: view()) and (timeline-scope: none) {
+		@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 34rem) {
+			:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .landing::after {
+				content: '';
+				display: block;
+				height: var(--hold);
+			}
+			:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .stage {
+				position: sticky;
+				top: 0;
+			}
+			:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .hero-inner {
+				animation: hero-hold-out ease-in both;
+				animation-timeline: --hero-runway;
+				animation-range: contain 10% contain 80%;
+			}
+			/* The scrim (HelixHero.svelte) is night behind the copy: it leaves
+			   with it, so when the stage scrolls away its bottom edge draws no
+			   line across the scene that runs on behind the tab bar. */
+			:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .stage {
+				--scrim-feather: 0px;
+			}
+			:global(html:not([data-gcode='on']))
+				.tab-flow:not([data-hero='fallback'])
+				.stage
+				:global(.scrim) {
+				animation: scrim-out ease-in both;
+				animation-timeline: --hero-runway;
+				animation-range: contain 10% contain 80%;
+			}
+			/* Portrait: the copy is gone by the middle of the hold, as in the
+			   lab, so the rain has the screen. */
+			@media (max-aspect-ratio: 21/20), (max-width: 760px) {
+				:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .hero-inner,
+				:global(html:not([data-gcode='on']))
+					.tab-flow:not([data-hero='fallback'])
+					.stage
+					:global(.scrim) {
+					animation-range: contain 0% contain 55%;
+				}
+			}
+		}
+	}
+	@keyframes hero-hold-out {
+		to {
+			opacity: 0;
+			visibility: hidden;
+			transform: translate3d(0, -10svh, 0);
+		}
+	}
+	@keyframes scrim-out {
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes hero-fade {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: var(--hero-fade-to);
+		}
+	}
+	@keyframes cue-run {
+		from {
+			translate: 0 -100%;
+		}
+		to {
+			translate: 0 260%;
+		}
+	}
+	:global(html[data-gcode='on']) .scroll-cue {
+		display: none;
+	}
+	.hero-copy > * {
 		animation: rise 650ms var(--ease-out) both;
 	}
-	.description > *:nth-child(2) {
-		animation-delay: 60ms;
+	.hero-copy > :nth-child(3) {
+		animation-delay: 80ms;
 	}
-	.description > *:nth-child(3) {
-		animation-delay: 110ms;
-	}
-	.description > *:nth-child(4) {
+	.hero-copy > :nth-child(4) {
 		animation-delay: 160ms;
-	}
-	.description > *:nth-child(5) {
-		animation-delay: 210ms;
-	}
-	.hero-actions {
-		animation-delay: 280ms;
 	}
 	@keyframes rise {
 		from {
@@ -428,41 +768,67 @@
 	}
 	/* Only the hero eyebrow takes the hero's blue; section eyebrows below
 	   keep the global coral .eyebrow. */
-	.name-header .eyebrow {
+	.hero-copy .eyebrow {
 		color: var(--hero-accent);
+	}
+	/* A soft night halo under the copy, for the scene's brightest moments
+	   (the bang's flash, the stars' warp). */
+	.hero-copy {
+		text-shadow:
+			0 0 0.3em var(--hero-ground),
+			0 0 0.9em var(--hero-ground);
 	}
 	h1 {
 		margin: 0;
 		color: var(--hero-fg);
 		font-family: var(--font-body);
-		font-size: var(--name-size);
+		/* As large as the column allows ("Sogomonyan" is about 5.3em), and
+		   never taller than a short screen can hold. */
+		font-size: max(2.6rem, min(7rem, 18cqi, 13svh));
 		font-weight: 700;
 		letter-spacing: -0.06em;
 		line-height: 0.88;
+		/* Only the letters' own box takes the hover; depth for their flight
+		   (its origin follows the sign, motion.js). */
+		width: fit-content;
+		perspective: 900px;
 	}
-	.description {
-		display: grid;
-		justify-items: center;
-		gap: 0.65rem;
+	/* The h1's box is the only hit target: a letter in flight (hover or the
+	   hold's burst) never takes the pointer. */
+	.name-line,
+	.l-outer,
+	.l-inner {
+		display: inline-block;
+		transform-style: preserve-3d;
+		pointer-events: none;
+	}
+	.name-line {
+		white-space: nowrap;
+	}
+	/* The roles as one dot-separated line (a list for assistive tech). */
+	.focus {
+		margin: var(--space-5) 0 0;
+		padding: 0;
+		list-style: none;
+		color: var(--hero-fg);
+		font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+		line-height: 1.6;
+	}
+	.focus li {
+		display: inline;
+	}
+	.focus li + li::before {
+		content: ' · ';
+		content: ' · ' / '';
 		color: var(--hero-muted);
-	}
-	.description p {
-		margin: 0;
-		font-size: clamp(1rem, 1.5vw, 1.22rem);
-		transition:
-			color var(--duration-base) ease,
-			transform var(--duration-base) ease;
-	}
-	.description p:hover {
-		color: white;
-		transform: scale(1.045);
 	}
 	.hero-actions {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		gap: 0.75rem;
-		margin-top: var(--space-5);
+		margin-top: var(--space-6);
+		/* Buttons carry their own ground. */
+		text-shadow: none;
 	}
 	.button.light {
 		border-color: white;
@@ -471,71 +837,102 @@
 	}
 	.button.glass {
 		border-color: color-mix(in srgb, var(--hero-fg) 35%, transparent);
-		background: rgb(4 11 16 / 0.35);
+		background: color-mix(in srgb, var(--hero-ground) 35%, transparent);
 		color: var(--hero-fg);
 	}
-	.tab-menu {
-		position: sticky;
-		top: var(--header-h);
-		z-index: 40;
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		height: var(--tab-height);
-		background: color-mix(in srgb, var(--color-bg-sunken) 92%, transparent);
-		box-shadow: 0 1rem 2.8rem rgb(0 0 0 / 0.24);
-		backdrop-filter: blur(18px) saturate(140%);
+	/* Portrait and narrow screens: the whole sign above the name, centred
+	   under the header; the copy flows below it (its padding reserves the
+	   sign's room, so they never overlap) and sits toward the bottom. */
+	@media (max-aspect-ratio: 21/20), (max-width: 760px) {
+		.landing {
+			--sign-gap: clamp(0.5rem, 2svh, 1.5rem);
+			--sign-size: min(78vw, 38svh);
+			--disc-x: 50%;
+			--disc-y: calc(var(--header-h) + var(--sign-gap) + 0.5 * var(--sign-size));
+			--sign-room: 0px;
+			--photo-cover-y: 0;
+			/* The copy sits at the bottom: a shorter fade keeps its night. */
+			--scrim-feather: clamp(2.5rem, 8vh, 4.5rem);
+			/* A wider eye than 1.2: the sign's own glow hides a tight one. */
+			--eye-scale: 1.65;
+			--scrim: linear-gradient(
+				0deg,
+				color-mix(in srgb, var(--hero-ground) 86%, transparent) 0%,
+				color-mix(in srgb, var(--hero-ground) 55%, transparent) 45%,
+				transparent 70%
+			);
+		}
+		.hero-inner {
+			align-content: end;
+			/* The ring is 0.902 of the sign's box. */
+			padding: calc(var(--header-h) + var(--sign-gap) + 0.902 * var(--sign-size) + var(--space-3)) 0
+				clamp(var(--space-8), 7svh, var(--space-9));
+		}
+		h1 {
+			font-size: max(2.6rem, min(5.5rem, 17cqi));
+		}
+	}
+	/* Phones: a smaller sign and tighter spacing, so the hero fits one
+	   screen with the URL bar showing. */
+	@media (max-width: 600px) {
+		.landing {
+			--sign-size: min(76vw, 34svh);
+		}
+		.hero-inner {
+			padding-bottom: clamp(var(--space-4), 4svh, var(--space-6));
+		}
+		.hero-copy .eyebrow {
+			margin-bottom: var(--space-3);
+		}
+		h1 {
+			font-size: max(2.6rem, min(5.5rem, 15.5cqi));
+		}
+		.focus {
+			margin-top: var(--space-3);
+		}
+		.hero-actions {
+			margin-top: var(--space-4);
+		}
+	}
+	/* Short phones: a smaller sign still, so the copy fits the window (the
+	   stage holds still at the top, so nothing below it would show). */
+	@media (max-width: 600px) and (max-height: 720px) {
+		.landing {
+			--sign-size: min(76vw, 26svh);
+		}
 	}
 	.tab-anchor {
 		height: 0;
 		scroll-margin-top: var(--header-h);
 	}
-	.tab-menu button {
-		min-width: 0;
-		height: var(--tab-height);
-		padding: 0.5rem;
-		border: 0;
-		border-top: 1px solid var(--color-border);
-		border-right: 1px solid var(--color-border);
-		background: transparent;
-		color: var(--color-text-muted);
-		font-size: clamp(0.85rem, 1.4vw, 1.05rem);
-		cursor: pointer;
-		transition:
-			color var(--duration-base) ease,
-			background var(--duration-base) ease,
-			box-shadow var(--duration-base) ease;
-	}
-	.tab-menu button:last-child {
-		border-right: 0;
-	}
-	.tab-menu button:hover {
-		color: var(--color-heading);
-		background: var(--color-bg-raised);
-	}
-	.tab-menu button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -4px;
-	}
-	.tab-menu button.active {
-		color: var(--color-heading);
-		background: var(--color-bg-elevated);
-		box-shadow: inset 0 -2px var(--accent);
-	}
 	.tab-section[hidden] {
 		display: none;
 	}
+	/* At least the part of the screen below the stuck bar, which is the band
+	   PrintHeadTabs prints a new panel into (layer by layer, a JS-only
+	   clip-path, so first paint, no JS and reduced motion show it at once). */
 	.tab-section {
-		min-height: calc(100vh - 9.5rem);
-		min-height: calc(100dvh - 9.5rem);
+		position: relative;
+		min-height: calc(100vh - var(--header-h) - var(--tab-height));
+		min-height: calc(100dvh - var(--header-h) - var(--tab-height));
 	}
-	.tab-content {
-		animation: reveal-tab 360ms var(--ease-out) both;
+	/* The panel a printed switch left: out of flow where it was (top and
+	   left set inline), fading and sinking under the new one. */
+	.tab-section.leaving {
+		position: absolute;
+		z-index: 0;
+		margin: 0;
+		pointer-events: none;
+		animation: panel-leave var(--print-leave) ease-in both;
 	}
-	@keyframes reveal-tab {
-		from {
+	@keyframes panel-leave {
+		to {
 			opacity: 0;
-			transform: translateY(10px);
+			translate: 0 0.75rem;
 		}
+	}
+	:global(html[data-gcode='on']) .tab-section.leaving {
+		display: none;
 	}
 	.section-heading {
 		display: flex;
@@ -553,17 +950,35 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: var(--space-5);
 	}
+	/* Cards in a row rise in one after another (app.css, .reveal): three
+	   columns on wide screens, two on tablets, matching this grid's own
+	   breakpoints below. */
+	@media (min-width: 901px) {
+		.project-grid > :global(:nth-child(3n + 2)) {
+			--reveal-shift: 1;
+		}
+		.project-grid > :global(:nth-child(3n)) {
+			--reveal-shift: 2;
+		}
+	}
+	@media (min-width: 621px) and (max-width: 900px) {
+		.project-grid > :global(:nth-child(2n)) {
+			--reveal-shift: 1;
+		}
+	}
 	.timeline-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-4);
 	}
+	/* Calm glass over the universe: nearly opaque, no blur (the canvas
+	   behind it redraws). */
 	.timeline-grid article,
 	.skill-grid article {
 		padding: var(--space-6);
-		border: 1px solid var(--color-border);
+		border: 1px solid var(--space-glass-border);
 		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
+		background: var(--space-glass);
 	}
 	.timeline-grid h3,
 	.skill-grid h3 {
@@ -621,8 +1036,9 @@
 		gap: var(--space-4) var(--space-6);
 		margin-top: var(--space-5);
 		padding: var(--space-5) var(--space-6);
-		border: 1px solid var(--color-border);
+		border: 1px solid var(--space-glass-border);
 		border-radius: var(--radius-lg);
+		background: var(--space-glass);
 	}
 	.languages h3 {
 		margin: 0;
@@ -706,31 +1122,6 @@
 		}
 	}
 	@media (max-width: 900px) {
-		/* Single column: the sign rises from the bottom edge below the
-		   buttons, half of it showing, instead of sitting behind the text. It
-		   may pass under the role list here, so it keeps the darker ink that
-		   leaves that text above 4.5:1. */
-		.landing {
-			--sign-size: 100vw;
-			--disc-x: 50%;
-			--disc-y: calc(100% - 1rem);
-		}
-		.hero-ornament :global(.toolpath-ornament) {
-			--ornament-shade: 70%;
-			--ornament-opacity: 0.3;
-		}
-		.hero-inner {
-			grid-template-columns: 1fr;
-			align-content: center;
-			gap: var(--space-4);
-			padding: 6.5rem 0 2.25rem;
-		}
-		.description {
-			justify-items: start;
-		}
-		.hero-actions {
-			justify-content: flex-start;
-		}
 		.project-grid,
 		.skill-grid {
 			grid-template-columns: 1fr 1fr;
@@ -747,23 +1138,7 @@
 	}
 	@media (max-width: 620px) {
 		.tab-flow {
-			--tab-height: 4.3rem;
-		}
-		.hero-inner {
-			padding: 7rem 0 2.5rem;
-		}
-		h1 {
-			font-size: clamp(3.2rem, 16vw, 5rem);
-		}
-		.description {
-			gap: 0.4rem;
-		}
-		.tab-menu {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
-		.tab-menu button {
-			font-size: var(--text-xs);
-			line-height: 1.2;
+			--tab-height: 4.6rem;
 		}
 		.project-grid,
 		.timeline-grid,
@@ -782,6 +1157,18 @@
 		.section-heading {
 			align-items: start;
 			flex-direction: column;
+		}
+	}
+	/* Over the moving universe, cards rise in without fading, so their glass
+	   stays opaque and the text keeps its contrast throughout (app.css,
+	   .reveal). */
+	.tab-flow :global(.reveal) {
+		animation-name: reveal-rise-solid;
+	}
+	@keyframes -global-reveal-rise-solid {
+		from {
+			translate: 0 2.25rem;
+			scale: 0.97;
 		}
 	}
 </style>

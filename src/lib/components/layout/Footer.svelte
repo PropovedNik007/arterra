@@ -103,6 +103,8 @@
 	/* No hairline on top: the woven border straddling the edge is the divider. */
 	.site-footer {
 		background: var(--color-bg-sunken);
+		/* PatternRail fades out as the footer scrolls in (see +layout.svelte). */
+		view-timeline: --site-footer block;
 	}
 	.footer-inner {
 		position: relative;

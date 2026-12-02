@@ -1,0 +1,385 @@
+/**
+ * The station fragment behind the home tab bar (TrussFragment.svelte): one
+ * long truss segment drawn as a slicer preview, in the hero sign's toolpath
+ * style. Everything is computed once, here, as SVG path data, so the
+ * fragment is server-rendered and costs nothing while idle.
+ *
+ * Units: the tab grid is 800 units wide (two square bays per tab, so every
+ * tab label hangs from a node), x to the right from the grid's left edge, y
+ * down, the track (the truss's front lower chord, drawn by the tab bar
+ * itself) at y = 0, z into the screen. A fixed camera above the truss gives a
+ * gentle 3/4 perspective; the front face (z = 0) projects onto itself, so it
+ * stays pinned to the track at any size.
+ *
+ * Three depth layers (front, mid, back) let the page shift the deeper ones a
+ * few pixels for parallax. Each layer has perimeters (cream lines with a warm
+ * glow), soft perimeters (diagonals and the far face, dimmer), orange frames
+ * (the solar array), infill (fine hatching), travel moves (gold dashes) and
+ * seams (gold dots), like the hero's toolpath preview.
+ */
+
+/** One bay, the truss depth and height (units). */
+export const BAY = 100;
+export const DEPTH = 100;
+
+/** The drawing's extent in units (the tab grid spans x 0..800). */
+export const VIEW = { x: -600, y: -640, width: 2000, height: 840 };
+
+/** The camera: centre of projection (x, y) and its distance in front of the front face. */
+export const CAMERA = { x: 400, y: -480, distance: 900 };
+
+/** Bays drawn, left to right (x = k * BAY). */
+const FIRST_BAY = -6;
+const LAST_BAY = 13;
+
+/** Where the drawing stops above (the solar wing leaves the frame). */
+const TOP = VIEW.y - 40;
+
+/** @typedef {[number, number, number]} Point3 */
+/** @typedef {'front' | 'mid' | 'back'} Depth */
+/** @typedef {'per' | 'soft' | 'orange' | 'inf' | 'trav' | 'seams'} Kind */
+/** @typedef {Record<Kind, string>} Layer */
+
+/**
+ * Project a point onto the screen plane (z = 0).
+ * @param {Point3} point
+ * @param {{ x: number, y: number, distance: number }} [camera]
+ * @returns {[number, number]}
+ */
+export function project([x, y, z], camera = CAMERA) {
+	const scale = camera.distance / (camera.distance + z);
+	return [camera.x + (x - camera.x) * scale, camera.y + (y - camera.y) * scale];
+}
+
+/** @param {number} value */
+const n = (value) => {
+	const text = value.toFixed(1);
+	return text.endsWith('.0') ? text.slice(0, -2) : text === '-0' ? '0' : text;
+};
+
+/** @param {[number, number]} point */
+const pt = ([x, y]) => `${n(x)} ${n(y)}`;
+
+/**
+ * A polyline (or polygon) as path data.
+ * @param {[number, number][]} points
+ * @param {boolean} closed
+ */
+function polyline(points, closed) {
+	return `M${points.map(pt).join('L')}${closed ? 'Z' : ''}`;
+}
+
+/** Collects path data per depth layer and kind. */
+function createCanvas() {
+	/** @type {Record<Depth, Record<Kind, string[]>>} */
+	const parts = {
+		front: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] },
+		mid: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] },
+		back: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] }
+	};
+	return {
+		parts,
+		/** @param {Depth} depth @param {Kind} kind @param {string} d */
+		add(depth, kind, d) {
+			parts[depth][kind].push(d);
+		}
+	};
+}
+
+/**
+ * Build the fragment.
+ * @returns {{ view: typeof VIEW, layers: Record<Depth, Layer>, nodes: number[] }}
+ */
+export function buildTruss() {
+	const canvas = createCanvas();
+	const yTop = -BAY;
+	const yBottom = 0;
+	const z = DEPTH;
+
+	/**
+	 * A strut as a slicer island: its two perimeter lines and closed ends;
+	 * chords also get a fine zigzag infill between them.
+	 * @param {Depth} depth
+	 * @param {Point3} a
+	 * @param {Point3} b
+	 * @param {number} half half-width (units, at the front face)
+	 * @param {{ soft?: boolean, chord?: boolean }} [options]
+	 */
+	function strut(depth, a, b, half, { soft = false, chord = false } = {}) {
+		const pa = project(a);
+		const pb = project(b);
+		const dx = pb[0] - pa[0];
+		const dy = pb[1] - pa[1];
+		const length = Math.hypot(dx, dy) || 1;
+		const nx = -dy / length;
+		const ny = dx / length;
+		const ha = (half * CAMERA.distance) / (CAMERA.distance + a[2]);
+		const hb = (half * CAMERA.distance) / (CAMERA.distance + b[2]);
+		/** @type {[number, number][]} */
+		const outline = [
+			[pa[0] + nx * ha, pa[1] + ny * ha],
+			[pb[0] + nx * hb, pb[1] + ny * hb],
+			[pb[0] - nx * hb, pb[1] - ny * hb],
+			[pa[0] - nx * ha, pa[1] - ny * ha]
+		];
+		canvas.add(depth, soft ? 'soft' : 'per', polyline(outline, true));
+		if (!chord) return;
+		const steps = Math.max(2, Math.round(length / 7));
+		/** @type {[number, number][]} */
+		const zigzag = [];
+		for (let index = 0; index <= steps; index += 1) {
+			const u = index / steps;
+			const side = index % 2 === 0 ? 0.55 : -0.55;
+			const h = ha + (hb - ha) * u;
+			zigzag.push([pa[0] + dx * u + nx * h * side, pa[1] + dy * u + ny * h * side]);
+		}
+		canvas.add(depth, 'inf', polyline(zigzag, false));
+	}
+
+	/** @param {Depth} depth @param {Point3} at @param {number} [r] */
+	function seam(depth, at, r = 1.6) {
+		const [x, y] = project(at);
+		canvas.add(
+			depth,
+			'seams',
+			`M${n(x - r)} ${n(y)}a${r} ${r} 0 1 0 ${n(2 * r)} 0a${r} ${r} 0 1 0 ${n(-2 * r)} 0`
+		);
+	}
+
+	/**
+	 * A flat face (origin, two edge vectors) as nested perimeters with 45°
+	 * infill, like a printed plate.
+	 * @param {Depth} depth
+	 * @param {Point3} origin
+	 * @param {Point3} u
+	 * @param {Point3} v
+	 * @param {{ kind?: Kind, flip?: boolean, step?: number, inset?: number }} [options]
+	 */
+	function face(depth, origin, u, v, { kind = 'per', flip = false, step = 6.5, inset = 3 } = {}) {
+		/** @param {number} s @param {number} t @returns {Point3} */
+		const at = (s, t) => [
+			origin[0] + u[0] * s + v[0] * t,
+			origin[1] + u[1] * s + v[1] * t,
+			origin[2] + u[2] * s + v[2] * t
+		];
+		const lu = Math.hypot(...u);
+		const lv = Math.hypot(...v);
+		const corners = /** @type {[number, number][]} */ ([
+			[0, 0],
+			[1, 0],
+			[1, 1],
+			[0, 1]
+		]);
+		canvas.add(
+			depth,
+			kind,
+			polyline(
+				corners.map(([s, t]) => project(at(s, t))),
+				true
+			)
+		);
+		const iu = inset / lu;
+		const iv = inset / lv;
+		canvas.add(
+			depth,
+			kind,
+			polyline(
+				corners.map(([s, t]) => project(at(s ? 1 - iu : iu, t ? 1 - iv : iv))),
+				true
+			)
+		);
+		const width = lu - 2 * inset;
+		const height = lv - 2 * inset;
+		for (let d = step; d < width + height; d += step) {
+			const s0 = Math.max(0, d - height);
+			const s1 = Math.min(width, d);
+			const t0 = flip ? height - (d - s0) : d - s0;
+			const t1 = flip ? height - (d - s1) : d - s1;
+			canvas.add(
+				depth,
+				'inf',
+				polyline(
+					[
+						project(at((inset + s0) / lu, (inset + t0) / lv)),
+						project(at((inset + s1) / lu, (inset + t1) / lv))
+					],
+					false
+				)
+			);
+		}
+		seam(depth, origin, 1.3);
+	}
+
+	/**
+	 * An equipment box on the truss's top face: its front, top and the side
+	 * that faces the middle of the grid.
+	 * @param {number} xa
+	 * @param {number} xb
+	 * @param {number} h
+	 * @param {number} za
+	 * @param {number} zb
+	 */
+	function box(xa, xb, h, za, zb) {
+		const y0 = yTop - h;
+		face('mid', [xa, y0, za], [xb - xa, 0, 0], [0, h, 0]);
+		face('mid', [xa, y0, za], [xb - xa, 0, 0], [0, 0, zb - za], { flip: true });
+		const side = (xa + xb) / 2 > CAMERA.x ? xa : xb;
+		face('mid', [side, y0, za], [0, 0, zb - za], [0, h, 0]);
+		return /** @type {Point3} */ ([(xa + xb) / 2, y0, (za + zb) / 2]);
+	}
+
+	// The truss: square bays, chords, verticals, cross members and bracing.
+	/** @type {number[]} */
+	const nodes = [];
+	for (let k = FIRST_BAY; k <= LAST_BAY; k += 1) {
+		const x0 = k * BAY;
+		const x1 = x0 + BAY;
+		nodes.push(x0);
+		// The front lower chord is the tab bar's own track.
+		strut('front', [x0, yTop, 0], [x1, yTop, 0], 2.6, { chord: true });
+		strut('front', [x0, yTop, 0], [x0, yBottom, 0], 1.8);
+		strut(
+			'front',
+			k % 2 === 0 ? [x0, yTop, 0] : [x0, yBottom, 0],
+			k % 2 === 0 ? [x1, yBottom, 0] : [x1, yTop, 0],
+			1.2,
+			{ soft: true }
+		);
+		strut('back', [x0, yTop, z], [x1, yTop, z], 2.4, { chord: true, soft: true });
+		strut('back', [x0, yBottom, z], [x1, yBottom, z], 2.4, { chord: true, soft: true });
+		strut('back', [x0, yTop, z], [x0, yBottom, z], 1.6, { soft: true });
+		strut(
+			'back',
+			k % 2 === 0 ? [x0, yBottom, z] : [x0, yTop, z],
+			k % 2 === 0 ? [x1, yTop, z] : [x1, yBottom, z],
+			1.1,
+			{ soft: true }
+		);
+		strut('mid', [x0, yTop, 0], [x0, yTop, z], 1.6);
+		strut('mid', [x0, yBottom, 0], [x0, yBottom, z], 1.4, { soft: true });
+		strut('mid', [x0, yTop, 0], [x1, yTop, z], 1.1, { soft: true });
+		if (k % 2 === 0) seam('front', [x0, yTop, 0]);
+	}
+
+	// Equipment boxes on the top face.
+	const boxes = [box(125, 180, 20, 18, 70), box(335, 430, 27, 12, 82), box(620, 675, 17, 30, 85)];
+
+	// The root of a solar array wing on the left: a mast through a gimbal box,
+	// two orange-framed blankets rising out of frame, one more hanging below.
+	const wingX = -60;
+	const wingZ = 50;
+	const angle = (34 * Math.PI) / 180;
+	const ux = Math.cos(angle);
+	const uz = Math.sin(angle);
+	const gimbal = box(wingX - 22, wingX + 22, 30, 20, 80);
+	strut('back', [wingX, yTop - 30, wingZ], [wingX, TOP, wingZ], 2.2, { chord: true });
+	strut('back', [wingX, yBottom + 4, wingZ], [wingX, VIEW.y + VIEW.height + 40, wingZ], 2.2, {
+		chord: true
+	});
+	/**
+	 * @param {number} u0
+	 * @param {number} u1
+	 * @param {number} y0 the end at the mast's root
+	 * @param {number} y1 the far end (out of frame)
+	 */
+	function blanket(u0, u1, y0, y1) {
+		const dir = Math.sign(y1 - y0);
+		/** @param {number} u @param {number} y @returns {[number, number]} */
+		const at = (u, y) => project([wingX + u * ux, y, wingZ + u * uz]);
+		canvas.add('back', 'orange', polyline([at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)], true));
+		canvas.add(
+			'back',
+			'orange',
+			polyline(
+				[at(u0 + 4, y0 + 4 * dir), at(u1 - 4, y0 + 4 * dir), at(u1 - 4, y1), at(u0 + 4, y1)],
+				true
+			)
+		);
+		// The stowage box at the root.
+		canvas.add(
+			'back',
+			'orange',
+			polyline([at(u0, y0), at(u1, y0), at(u1, y0 - 12 * dir), at(u0, y0 - 12 * dir)], true)
+		);
+		// Cell rows and strings.
+		for (let y = y0 + 20 * dir; dir * (y1 - y) > 0; y += 19 * dir) {
+			canvas.add('back', 'inf', polyline([at(u0 + 5, y), at(u1 - 5, y)], false));
+		}
+		for (let column = 1; column < 5; column += 1) {
+			const u = u0 + ((u1 - u0) * column) / 5;
+			canvas.add('back', 'inf', polyline([at(u, y0 + 5 * dir), at(u, y1)], false));
+		}
+		seam('back', [wingX + u0 * ux, y0, wingZ + u0 * uz]);
+	}
+	blanket(-95, -12, yTop - 42, TOP);
+	blanket(12, 95, yTop - 42, TOP);
+	blanket(-95, -14, yBottom + 40, VIEW.y + VIEW.height + 40);
+
+	// A ribbed radiator on the right, angled down and back, leaving the frame.
+	const radX = 880;
+	const radZ = 0.45 * z;
+	const along = /** @type {Point3} */ ([0.55, 0.75, 0.36]);
+	const across = /** @type {Point3} */ ([0.8, -0.6, 0]);
+	const radLength = 520;
+	const radWidth = 34;
+	const root = box(radX - 16, radX + 16, 20, 25, 70);
+	/** @param {number} s @param {number} t @returns {[number, number]} */
+	const rad = (s, t) =>
+		project([
+			radX + along[0] * s + across[0] * t,
+			yTop - 10 + along[1] * s + across[1] * t,
+			radZ + along[2] * s + across[2] * t
+		]);
+	canvas.add(
+		'back',
+		'per',
+		polyline(
+			[rad(0, -radWidth), rad(0, radWidth), rad(radLength, radWidth), rad(radLength, -radWidth)],
+			true
+		)
+	);
+	canvas.add(
+		'back',
+		'per',
+		polyline(
+			[
+				rad(4, -radWidth + 4),
+				rad(4, radWidth - 4),
+				rad(radLength, radWidth - 4),
+				rad(radLength, -radWidth + 4)
+			],
+			true
+		)
+	);
+	canvas.add('back', 'soft', polyline([rad(0, 0), rad(radLength, 0)], false));
+	for (let s = 12; s < radLength; s += 11) {
+		canvas.add('back', 'inf', polyline([rad(s, -radWidth + 5), rad(s, radWidth - 5)], false));
+	}
+	seam('back', [radX, yTop - 10, radZ]);
+
+	// Travel moves between the islands, like the hero's dashed hops.
+	/** @param {Point3} p @param {Point3} q */
+	const hop = (p, q) => {
+		/** @type {Point3} */
+		const mid = [(p[0] + q[0]) / 2, Math.min(p[1], q[1]) - 18, (p[2] + q[2]) / 2];
+		canvas.add('mid', 'trav', polyline([project(p), project(mid), project(q)], false));
+	};
+	hop(gimbal, boxes[0]);
+	hop(boxes[0], boxes[1]);
+	hop(boxes[1], boxes[2]);
+	hop(boxes[2], root);
+
+	/** @type {Record<Depth, Layer>} */
+	const layers = /** @type {Record<Depth, Layer>} */ ({});
+	for (const depth of /** @type {Depth[]} */ (['front', 'mid', 'back'])) {
+		layers[depth] = /** @type {Layer} */ (
+			Object.fromEntries(
+				Object.entries(canvas.parts[depth]).map(([kind, list]) => [kind, list.join('')])
+			)
+		);
+	}
+	return { view: VIEW, layers, nodes };
+}
+
+/** The fragment, built once per process (it never changes). */
+export const truss = buildTruss();

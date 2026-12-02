@@ -102,8 +102,14 @@ textarea:focus-visible {
 }
 
 .shell {
-	width: min(calc(100% - 2rem), var(--content-width));
-	margin-inline: auto;
+	/* Centred in the window, minus the pattern rail's column on the right
+	   where a page has one (tokens.css: --shell-width and --shell-left, built
+	   from --shell-w, --rail-w, --rail-gap and --shell-margin; the rail terms
+	   are 0 below 80rem and on pages without a rail, which leaves the plain
+	   centred shell). */
+	width: var(--shell-width);
+	margin-right: auto;
+	margin-left: var(--shell-left);
 }
 
 .page {
@@ -414,9 +420,6 @@ a.tag-chip:hover {
 	.grid {
 		grid-template-columns: 1fr;
 	}
-	.shell {
-		width: min(calc(100% - 1.25rem), var(--content-width));
-	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -571,4 +574,198 @@ html[data-gcode='on'] main img {
 	width: 100%;
 	height: 100%;
 	pointer-events: none;
+}
+
+/* --- Scroll motion: entrance reveals and scroll-linked depth, driven by CSS
+   scroll timelines (no scroll listeners; the pattern rail, PatternRail.svelte,
+   has its own small scroll handler). Progressive enhancement: browsers
+   without scroll-driven animations, and anyone who prefers reduced motion,
+   get the static page. Only `translate`, `scale`, `transform` and `opacity`
+   move, so the layout never shifts and nothing is ever left hidden on screen.
+
+   .reveal            rises and fades in as it enters the viewport. Use on
+                      cards and blocks, never on headings (printReveal.js
+                      owns those). --reveal-shift staggers siblings; the
+                      shared .grid sets it per column below. Its nearest
+                      scroll container must be the page: clip an ancestor
+                      with `overflow: clip`, not `hidden`. --- */
+@keyframes reveal-rise {
+	from {
+		opacity: 0;
+		translate: 0 2.25rem;
+		scale: 0.97;
+	}
+}
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.reveal {
+			animation: reveal-rise linear both;
+			animation-timeline: view();
+			animation-range: entry calc(var(--reveal-shift, 0) * 6%) entry
+				calc(70% + var(--reveal-shift, 0) * 6%);
+		}
+	}
+}
+/* Cards in a row of the shared .grid rise in one after another, by column:
+   three columns above 860px, two from 601px (the .grid breakpoints above).
+   A wide featured card takes two columns, so the cards after it sit one
+   column further on. */
+@media (min-width: 861px) {
+	.grid > :nth-child(3n + 2) {
+		--reveal-shift: 1;
+	}
+	.grid > :nth-child(3n) {
+		--reveal-shift: 2;
+	}
+	.grid > .featured ~ :nth-child(3n + 1) {
+		--reveal-shift: 1;
+	}
+	.grid > .featured ~ :nth-child(3n + 2) {
+		--reveal-shift: 2;
+	}
+	.grid > .featured ~ :nth-child(3n) {
+		--reveal-shift: 0;
+	}
+}
+@media (min-width: 601px) and (max-width: 860px) {
+	.grid > :nth-child(2n) {
+		--reveal-shift: 1;
+	}
+	.grid > .featured ~ :nth-child(2n) {
+		--reveal-shift: 0;
+	}
+	.grid > .featured ~ :nth-child(2n + 1) {
+		--reveal-shift: 1;
+	}
+}
+/* More scroll motion, same gate and same reset:
+
+   .reveal-tall       with .reveal: for blocks that can be taller than the
+                      viewport (charts, lists). Finishes a fixed 10rem after
+                      the top edge enters, so a tall block is never left half
+                      transparent while it fills the screen.
+   .scroll-drift      moves with the root scroll over the first
+                      --drift-range (default 100vh) and is exactly at rest at
+                      scroll 0: to --drift-y, --drift-rotate, --drift-opacity.
+                      Animates `transform`, so it composes with an element's
+                      own `translate` (for example a -50% centring).
+   .drift-scope       declares the --drift view timeline (put it on an
+                      element whose scroll container is the page, not inside
+                      an overflow: hidden box).
+   .drift-media       an image inside a clipping frame within .drift-scope:
+                      scaled up and drifting by --drift-media (default 4%)
+                      as the scope crosses the viewport, never showing an
+                      edge (keep it below (1.12 - 1) / 2 = 6%).
+   .scroll-progress   a hairline that grows from the left with the whole
+                      document's scroll. Hidden unless motion is on.
+   .section-head      gets an accent rule that draws in over its border. */
+@keyframes scroll-drift {
+	to {
+		opacity: var(--drift-opacity, 1);
+		transform: translate3d(0, var(--drift-y, 0), 0) rotate(var(--drift-rotate, 0deg));
+	}
+}
+@keyframes media-drift {
+	from {
+		translate: 0 calc(-1 * var(--drift-media, 4%));
+		scale: 1.12;
+	}
+	to {
+		translate: 0 var(--drift-media, 4%);
+		scale: 1.12;
+	}
+}
+@keyframes grow-x {
+	from {
+		scale: 0 1;
+	}
+}
+@keyframes grow-progress {
+	from {
+		scale: 0 1;
+	}
+	to {
+		scale: 1 1;
+	}
+}
+.scroll-progress {
+	display: none;
+}
+@supports (animation-timeline: view()) {
+	@media screen and (prefers-reduced-motion: no-preference) {
+		.reveal.reveal-tall {
+			animation-range: entry calc(var(--reveal-shift, 0) * 1.5rem) entry
+				calc(10rem + var(--reveal-shift, 0) * 1.5rem);
+		}
+		.scroll-drift {
+			animation: scroll-drift linear both;
+			animation-timeline: scroll(root);
+			animation-range: 0 var(--drift-range, 100vh);
+			will-change: transform;
+		}
+		.drift-scope {
+			view-timeline: --drift block;
+		}
+		.drift-media {
+			animation: media-drift linear both;
+			animation-timeline: --drift;
+			animation-range: cover;
+		}
+		.scroll-progress {
+			display: block;
+			position: absolute;
+			right: 0;
+			bottom: -1px;
+			left: 0;
+			height: 2px;
+			background: linear-gradient(
+				90deg,
+				var(--accent-coral),
+				var(--accent-diy) 55%,
+				var(--graph-field)
+			);
+			transform-origin: 0 50%;
+			/* Empty until the page scrolls; a page too short to scroll has an
+			   inactive timeline and keeps this base state. */
+			scale: 0 1;
+			pointer-events: none;
+			animation: grow-progress linear both;
+			animation-timeline: scroll(root);
+		}
+		.section-head {
+			position: relative;
+			view-timeline: --section-head block;
+		}
+		.section-head::after {
+			content: '';
+			position: absolute;
+			bottom: -1px;
+			left: 0;
+			width: min(5rem, 30%);
+			height: 1px;
+			background: var(--accent);
+			transform-origin: 0 50%;
+			pointer-events: none;
+			animation: grow-x linear both;
+			animation-timeline: --section-head;
+			animation-range: cover 5% cover 30%;
+		}
+	}
+}
+/* The G-code plate view and print show every block in place. */
+html[data-gcode='on'] :is(.reveal, .scroll-drift, .drift-media) {
+	animation: none;
+}
+html[data-gcode='on'] .section-head::after {
+	animation: none;
+}
+html[data-gcode='on'] .scroll-progress {
+	display: none;
+}
+@media print {
+	.reveal,
+	.scroll-drift,
+	.drift-media {
+		animation: none !important;
+	}
 }

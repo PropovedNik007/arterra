@@ -29,7 +29,11 @@
 	</PageIntro>
 
 	<section class="profile-grid">
-		<div class="portrait"><img src={staticPath('images/profile.png')} alt={cv.name} /></div>
+		<div class="portrait">
+			<div class="frame drift-scope">
+				<img class="drift-media" src={staticPath('images/profile.png')} alt={cv.name} />
+			</div>
+		</div>
 		<div class="manifesto">
 			<p class="eyebrow">How I work</p>
 			<h2>Technical depth without losing the shape of the problem.</h2>
@@ -44,17 +48,17 @@
 				details.
 			</p>
 			<dl class="facts stat-list">
-				<div class="stat">
+				<div class="stat reveal">
 					<dt class="stat-label">Based in</dt>
 					<dd class="stat-value">{cv.location}</dd>
 					<dd class="stat-note">Austria</dd>
 				</div>
-				<div class="stat">
+				<div class="stat reveal" style:--reveal-shift="1">
 					<dt class="stat-label">MSc Data Science</dt>
 					<dd class="stat-value">{msc.schoolShort}</dd>
 					<dd class="stat-note">{msc.period}</dd>
 				</div>
-				<div class="stat">
+				<div class="stat reveal" style:--reveal-shift="2">
 					<dt class="stat-label">Languages spoken</dt>
 					<dd class="stat-value">{cv.languages.length}</dd>
 				</div>
@@ -69,7 +73,7 @@
 		</div>
 		<ol class="timeline">
 			{#each cv.experience as entry (entry.id)}
-				<li class:current={entry.current}>
+				<li class="reveal" class:current={entry.current}>
 					<div class="when">
 						{#if entry.current}<span class="badge">Current</span>{:else}<span class="cv-period"
 								>{entry.period}</span
@@ -100,14 +104,14 @@
 		</div>
 		<div class="skill-groups">
 			{#each Object.entries(cv.skills) as [group, values] (group)}
-				<div>
+				<div class="reveal">
 					<h3>{group}</h3>
 					<ul>
 						{#each values as value (value)}<li class="tag-chip md">{value}</li>{/each}
 					</ul>
 				</div>
 			{/each}
-			<div>
+			<div class="reveal">
 				<h3>Languages</h3>
 				<ul class="languages">
 					{#each cv.languages as language (language.name)}
@@ -124,8 +128,8 @@
 		<p class="eyebrow">Education &amp; recognition</p>
 		<h2 id="about-education" class="visually-hidden">Education and recognition</h2>
 		<div class="education-grid">
-			{#each cv.education as entry (entry.id)}
-				<div>
+			{#each cv.education as entry, index (entry.id)}
+				<div class="reveal" style:--reveal-shift={index % 2}>
 					<strong>{entry.degree}</strong><span>{entry.school} · {entry.period}</span>
 					{#if entry.note}<p>{entry.note}</p>{/if}
 					{#if entry.project}
@@ -139,8 +143,8 @@
 
 		<h3 class="subhead">Awards &amp; publication</h3>
 		<div class="education-grid recognition">
-			{#each cv.awards as award (award.id)}
-				<div>
+			{#each cv.awards as award, index (award.id)}
+				<div class="reveal" style:--reveal-shift={index % 2}>
 					<strong>{award.title}</strong><span>{award.period}</span>
 					<p>{award.detail}</p>
 					{#if award.project}
@@ -150,8 +154,8 @@
 					{/if}
 				</div>
 			{/each}
-			{#each cv.publications as publication (publication.id)}
-				<div>
+			{#each cv.publications as publication, index (publication.id)}
+				<div class="reveal" style:--reveal-shift={(cv.awards.length + index) % 2}>
 					<strong>Publication · {publication.venueShort}</strong><span
 						>{publication.venue} · pp. {publication.pages}</span
 					>
@@ -186,6 +190,14 @@
 		border: 1px solid var(--color-border-strong);
 		border-radius: var(--radius-xl);
 		z-index: -1;
+	}
+	/* The photo drifts inside this frame as it crosses the viewport (app.css,
+	   .drift-media). `clip`, not `hidden`, so the frame is not a scroll
+	   container and the page stays the scroll timeline's source. */
+	.frame {
+		overflow: hidden;
+		overflow: clip;
+		border-radius: var(--radius-xl);
 	}
 	.portrait img {
 		display: block;

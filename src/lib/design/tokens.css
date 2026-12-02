@@ -55,6 +55,31 @@
 	--duration-base: 200ms;
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--lift: -3px;
+	/* Print motion (PrintHeadTabs.svelte, the home tab bar). The head's
+	   travel (350-550ms by distance) is in printHead.js; after it: one
+	   extrusion pass of the underline bead (three in all), and the tab
+	   panel's layer-by-layer print-in under the beam, which starts when the
+	   head arrives. Around them: the hover lean, the travel-preview draw-in
+	   and its marching dashes, the old bead cooling, the outgoing panel
+	   fading, and one LED blink. */
+	--print-layer: 100ms;
+	--print-panel: 480ms;
+	--print-lean: 380ms;
+	--print-preview: 260ms;
+	--print-march: 600ms;
+	--print-cool: 320ms;
+	--print-leave: 420ms;
+	--print-blink: 90ms;
+	/* The station fly-by (TrussFragment.svelte, and the bar's track in
+	   PrintHeadTabs.svelte, which rides the same keyframes as the station's
+	   front face): where the front face starts, below the frame and to one
+	   side, and the share of the hero runway's timeline the camera takes to
+	   fly past it. cqw resolve against the shell (both are size containers),
+	   so the two always move as one. */
+	--station-fly-x: -7cqw;
+	--station-fly-y: max(18vh, calc(64cqw - 24vh));
+	--station-fly-range: contain 66% exit 30%;
+	--station-fly-ease: cubic-bezier(0.3, 0.42, 0.28, 1);
 
 	/* Small icons and chart legend markers. */
 	--icon-sm: 1rem;
@@ -76,6 +101,12 @@
 	--accent-diy: #dda544;
 	--accent-sport: #d76060;
 	--accent: var(--accent-coral);
+	/* Machine palette (the home print head): the warm gold of a hot nozzle
+	   and the cool steel of its gantry, shared with DIY and the graph. */
+	--accent-gold: var(--accent-diy);
+	--color-steel: var(--graph-topic);
+	/* The cool ion blue of a machine at rest in space (the head's idle LED). */
+	--accent-ion: #7fd3e3;
 	--accent-contrast: #151514;
 	--link: #f09a7d;
 	--header-scrim: color-mix(in srgb, var(--color-bg) 88%, transparent);
@@ -97,6 +128,33 @@
 	   all of them). Raise opacity only where no text overlaps. */
 	--ornament-opacity: 0.12;
 	--ornament-shade: 72%;
+
+	/* Pattern rail (PatternRail.svelte): a rug runner down the right margin
+	   of pages that have one (railForRoute in rails/routes.js; the layout
+	   marks them .has-rail). From 80rem the rail sits flush against the
+	   window's right edge and the shell centres in the rest (see .shell in
+	   app.css and the block at the end of this file);
+	   it never sits under text, so its per-rail opacity may exceed the 0.12
+	   text-safe ornament ceiling. Elsewhere the rail terms stay 0. */
+	--rail-opacity: 0.34;
+	--rail-w: 0px;
+	--rail-gap: 0px;
+	/* Outer page margin either side of the shell + rail group. */
+	--shell-margin: 1rem;
+	/* The shell's width and left edge (.shell in app.css, and anything that
+	   lines up with it, such as the home hero's sign and hint). Percentages
+	   resolve where they are used, always against a full-width box. A
+	   custom property resolves its var()s where it is declared, so these
+	   two are declared again wherever their inputs change (below). */
+	--shell-width: min(calc(100% - 2rem), var(--content-width));
+	--shell-left: max(
+		var(--shell-margin),
+		calc((100% - var(--shell-width) - var(--rail-w) - var(--rail-gap)) / 2)
+	);
+
+	/* Scroll depth: how far a far-off layer sinks as the page scrolls
+	   (MountainsBackdrop's .scroll-drift distance, app.css). */
+	--depth-near: 40px;
 }
 
 [data-section='projects'] {
@@ -154,5 +212,37 @@
 @media (max-width: 760px) {
 	:root {
 		--header-h: 5.75rem;
+	}
+}
+
+/* Keep the breakpoint in step with WIDE in PatternRail.svelte. */
+@media (min-width: 80rem) {
+	/* Only when scripts run (html[data-js] is set before first paint): the
+	   rail is drawn in the browser, so without JS the column is not kept. */
+	html[data-js] .has-rail {
+		/* Flush against the window's right edge; the shell centres in what
+		   is left, so its outer margins double as the gap to the rail. */
+		--rail-w: clamp(6.5rem, 8vw, 10rem);
+		--rail-gap: 0px;
+		--shell-margin: clamp(2rem, 3vw, 4rem);
+		/* Width of .shell; percentages resolve where it is used (always a
+		   full-width context: the header, main, the footer, the viewport). */
+		--shell-w: min(
+			calc(100% - 2 * var(--shell-margin) - var(--rail-w) - var(--rail-gap)),
+			var(--content-width)
+		);
+		--shell-width: var(--shell-w);
+		--shell-left: max(
+			var(--shell-margin),
+			calc((100% - var(--shell-width) - var(--rail-w) - var(--rail-gap)) / 2)
+		);
+	}
+}
+
+/* Narrow screens: a slimmer gutter (0.625rem a side), still centred. */
+@media (max-width: 600px) {
+	:root {
+		--shell-width: min(calc(100% - 1.25rem), var(--content-width));
+		--shell-left: calc((100% - var(--shell-width)) / 2);
 	}
 }

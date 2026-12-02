@@ -53,11 +53,17 @@
 	let cta = $derived(item.section === 'projects' ? 'Read case study' : 'Read note');
 </script>
 
-<article class:featured class:lead class="card" data-section={item.section}>
+<article class:featured class:lead class="card reveal drift-scope" data-section={item.section}>
 	{#if !lead}
 		<div class="cover">
 			{#if item.cover}
-				<img src={staticPath(item.cover)} alt="" loading="lazy" decoding="async" />
+				<img
+					class="drift-media"
+					src={staticPath(item.cover)}
+					alt=""
+					loading="lazy"
+					decoding="async"
+				/>
 			{:else}
 				<div class="cover-fallback" aria-hidden="true">
 					<span>{discipline?.icon ?? (item.section === 'diy' ? '✦' : '↗')}</span>
@@ -107,6 +113,8 @@
 			transform var(--duration-base) ease,
 			border-color var(--duration-base) ease;
 	}
+	/* The hover lift uses `transform`, the scroll reveal (app.css, .reveal)
+	   the individual `translate` and `scale`, so the two compose. */
 	.card:hover,
 	.card:focus-within {
 		transform: translateY(var(--lift));
@@ -127,12 +135,16 @@
 		display: block;
 		object-fit: cover;
 		filter: saturate(0.75) contrast(1.04);
+		/* A slow push-in on hover and keyboard focus. `transform` composes with
+		   the scroll drift (app.css, .drift-media), which moves the individual
+		   `translate` and `scale` properties inside the frame. */
 		transition:
-			transform 400ms ease,
+			transform 1.1s var(--ease-out),
 			filter 300ms ease;
 	}
-	.card:hover .cover img {
-		transform: scale(1.035);
+	.card:hover .cover img,
+	.card:focus-within .cover img {
+		transform: scale(1.06);
 		filter: saturate(0.95) contrast(1.04);
 	}
 	.cover-fallback {

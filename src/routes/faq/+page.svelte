@@ -80,7 +80,7 @@
 			<h2 id="faq-group-{group.id}">{group.label}</h2>
 			<div class="faq-list">
 				{#each group.entries as entry (entry.id)}
-					<details id={entry.id}>
+					<details class="reveal" id={entry.id}>
 						<summary>
 							<span class="question">{entry.question}</span>
 							<span class="marker" aria-hidden="true"></span>

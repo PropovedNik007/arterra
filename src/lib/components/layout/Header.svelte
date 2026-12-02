@@ -81,6 +81,9 @@
 			>
 		</div>
 	</div>
+	<!-- Reading progress along the bottom edge (app.css, .scroll-progress):
+	     shown only where scroll-driven animations run and motion is welcome. -->
+	<div class="scroll-progress" aria-hidden="true"></div>
 </header>
 
 <style>
@@ -119,6 +122,15 @@
 		border-bottom-color: var(--color-border);
 		background: var(--header-scrim);
 		backdrop-filter: blur(16px) saturate(145%);
+	}
+	/* Without scripts the scroll state never arrives: keep the scrim on, so
+	   content never scrolls under a bare header. */
+	@media (scripting: none) {
+		.site-header {
+			border-bottom-color: var(--color-border);
+			background: var(--header-scrim);
+			backdrop-filter: blur(16px) saturate(145%);
+		}
 	}
 	.bar {
 		display: flex;
