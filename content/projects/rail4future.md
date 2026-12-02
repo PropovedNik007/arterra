@@ -11,7 +11,7 @@ tags: [Python, LSTM, TensorFlow, data-science, digital-twins, rail]
 
 # Rail4Future
 
-I worked as a Research Scientist at TU Wien from February to July 2024,
+I worked as a Research Data Scientist at TU Wien from February to July 2024,
 analyzing rail irregularities for the Rail4Future digital-twin platform with
 industrial partners Siemens and ÖBB.
 

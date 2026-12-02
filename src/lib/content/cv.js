@@ -119,7 +119,7 @@ export const cv = {
 	education: [
 		{
 			id: 'msc-tu-wien',
-			degree: 'MSc Data Science',
+			degree: 'MSc Data Science (Dipl.-Ing.)',
 			school: 'Technische Universität Wien',
 			schoolShort: 'TU Wien',
 			period: '2022–2026'
@@ -153,7 +153,8 @@ export const cv = {
 		{
 			id: 'flexam',
 			org: 'Flexam',
-			period: 'Current',
+			role: 'Machine Learning Engineer',
+			period: 'Jan 2026 – present',
 			current: true,
 			summary:
 				'Software for industrial multi-axis additive manufacturing: 3D segmentation, slicing, toolpath and G-code generation for robot arms and multi-axis machines, and the full-stack slicer product in Go, Rust, Python, and TypeScript.',
@@ -162,7 +163,7 @@ export const cv = {
 		{
 			id: 'susteam',
 			org: 'susteam',
-			role: 'CTO & Data Scientist',
+			role: 'Co-founder & CTO',
 			period: 'Jan 2023 – Feb 2025',
 			summary:
 				'ESG analytics platform for hospitality: product architecture, full-stack implementation, ML pipeline, and cloud infrastructure.',
@@ -171,7 +172,7 @@ export const cv = {
 		{
 			id: 'rail4future',
 			org: 'TU Wien · Rail4Future',
-			role: 'Research Scientist',
+			role: 'Research Data Scientist',
 			period: 'Feb – Jul 2024',
 			summary:
 				'Rail-irregularity analysis and LSTM modelling for a digital-twin platform with Siemens and ÖBB.',

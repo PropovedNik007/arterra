@@ -486,7 +486,7 @@
 			"href": "/projects/susteam",
 			"external": "https://susteam.at/",
 			"subtitle": "Projects",
-			"excerpt": "From January 2023 to February 2025, I served as CTO and Data Scientist for an ESG analytics platform for the hospitality industry. I architected and built the product…",
+			"excerpt": "From January 2023 to February 2025, I served as co-founder and CTO of an ESG analytics platform for the hospitality industry. I architected and built the product…",
 			"cover": "images/projects/susteam.png",
 			"tags": [
 				"React",
@@ -514,7 +514,7 @@
 			"section": "projects",
 			"href": "/projects/rail4future",
 			"subtitle": "Projects",
-			"excerpt": "I worked as a Research Scientist at TU Wien from February to July 2024, analyzing rail irregularities for the Rail4Future digital-twin platform with industrial partners…",
+			"excerpt": "I worked as a Research Data Scientist at TU Wien from February to July 2024, analyzing rail irregularities for the Rail4Future digital-twin platform with industrial…",
 			"cover": "images/projects/rail4future.jpg",
 			"tags": [
 				"Python",
@@ -608,7 +608,7 @@
 			"kind": "org",
 			"tone": "org",
 			"href": null,
-			"subtitle": "University · MSc Data Science · 2022–2026"
+			"subtitle": "University · MSc Data Science (Dipl.-Ing.) · 2022–2026"
 		},
 		{
 			"id": "org-bmstu",

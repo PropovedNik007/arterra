@@ -11,7 +11,7 @@ tags: [React, FastAPI, AWS, OCR, RAG, BERT, LLaMA-3, ESG]
 
 # susteam
 
-From January 2023 to February 2025, I served as CTO and Data Scientist for an
+From January 2023 to February 2025, I served as co-founder and CTO of an
 ESG analytics platform for the hospitality industry. I architected and built
 the product end-to-end, from document ingestion and analysis to the client
 application and deployment infrastructure.
