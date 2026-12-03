@@ -12,10 +12,11 @@
  * The canvas is a full-viewport layer behind the whole home tab flow (hero
  * and tab section): the hero's hold (state.scroll, scrubbed) turns the
  * starfield into falling-star rain, pulls the camera back and tilts it, and
- * the nebula recedes and dims while the sign recedes and is gone well
- * before the station behind the tab bar flies into view (from the raw
- * scroll, so a fling or a jump never shows the two together); as the tab
- * bar arrives (state.settle)
+ * the nebula recedes and dims while the sign recedes and is gone (from
+ * the raw scroll, so a fling or a jump never leaves it behind): on wide
+ * layouts well before the station behind the tab bar flies into view, in
+ * portrait just as the station comes up into the frame, so the screen is
+ * never empty rain; as the tab bar arrives (state.settle)
  * the rain settles and the dust fades in, so the tab section sits on a
  * still universe. The raw scroll lifts the view (no smoothing, so the sign
  * keeps pace with the page) and its velocity stretches the stars while the
@@ -133,8 +134,8 @@ const EYE_UV = new Vector2(0.496, 0.498);
  * the hero runway, a far layer moving much less than the page. Beside the
  * copy (wide layouts) it rises over the whole runway; centred above the copy
  * (portrait and narrow layouts) it stays through the hold, then rises out of
- * view as the stage leaves. Either way it is gone (SIGN_GONE_BY) well before
- * the tab section arrives.
+ * view as the stage leaves. Either way it is gone (SIGN_GONE_BY) before the
+ * tab section arrives.
  */
 const LIFT_TARGET = { beside: 0.3, centred: -0.25 };
 /** How far the sign moves back by the end of the scroll-out, world units. */
@@ -148,10 +149,15 @@ const RECEDE_DIM = 0.7;
 const RECEDE_BY = 0.7;
 /**
  * Share of the hold (raw scroll, unsmoothed) by which the sign has shrunk
- * away to nothing, ahead of the station's fly-by (--station-fly-range in
- * tokens.css starts at 66% of it), and how small it gets before it goes.
+ * away to nothing, and how small it gets before it goes. Beside the copy
+ * (wide layouts) it is gone ahead of the station's fly-by
+ * (--station-fly-range in tokens.css starts at 66% of the hold) while the
+ * copy still holds the screen; centred above the copy (portrait, where the
+ * page's hold is shorter, +page.svelte) it outlasts the hold: it shrinks
+ * away while it rises with the leaving stage (LIFT_TARGET) and the station
+ * comes up into the frame below it.
  */
-const SIGN_GONE_BY = 0.56;
+const SIGN_GONE_BY = { beside: 0.56, centred: 1.3 };
 const SIGN_GONE_SCALE = 0.3;
 /** Scroll speed (CSS px/s) at which the stars stretch the most. */
 const STRETCH_VELOCITY = 4000;
@@ -604,7 +610,9 @@ function buildScene(renderer, { state, pointer, drag, feed, toolpath, nebulaText
 		const fade = 1 - RECEDE_DIM * smooth(clamp01(state.scroll / RECEDE_BY));
 		const holdSpan = feed.hold > 0 ? feed.hold : layout.h;
 		const raw = feed.y / Math.max(1, holdSpan);
-		const gone = smooth(clamp01(raw / SIGN_GONE_BY));
+		const gone = smooth(
+			clamp01(raw / (layout.centred ? SIGN_GONE_BY.centred : SIGN_GONE_BY.beside))
+		);
 		// The nebula never lags the page by more than the raw scroll allows,
 		// so a jump never brings its bright eye in behind the station.
 		const nebulaFade = Math.min(fade, 1 - RECEDE_DIM * smooth(clamp01(raw / RECEDE_BY)));

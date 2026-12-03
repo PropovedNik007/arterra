@@ -72,7 +72,7 @@
 
 	/** Shapes the head's drawing uses twice (a part's ground and its infill), in its units. */
 	const RIG = {
-		feed: 'M0 4.6C0-1-10-2-16 3S-30 18-40 18H-3000',
+		feed: 'M0 4.6C0-1-10-2-16 2S-30 10-40 10H-3000',
 		plate: 'M-13.5 15H35.5L37.5 17V37L35.5 39H-13.5L-15.5 37V17Z',
 		motor: 'M13 3H31L34 6V24L31 27H13L10 24V6Z',
 		housing: 'M-10 9H8L10 11V31L8 33H-10L-12 31V11Z',
@@ -501,14 +501,14 @@
 
 <!-- The extruder toolhead, in its own units (one a px at --head-scale 1):
      the nozzle tip is the bottom centre (0, 76), the carriage rides the
-     track at y = 22. A front elevation of a direct-drive head drawn in the
+     rail centred on y = 22 (12 units tall, the bar's .truss). A front elevation of a direct-drive head drawn in the
      station's slicer-preview language (TrussFragment.svelte, the hero's
      sign): every part an island with a dark ground, a cream perimeter
      (the svg's warm glow), fine infill on its large faces, detail lines,
      the hot parts in coral and gold, gold dashed travel moves and seam
      dots. The machine is a little transparent (.art); the LED, the
      nozzle's heat, the strand and the tip stay bright above it. Parts: a
-     carriage plate on two bearing blocks, a stepper (chamfered body, shaft
+     carriage plate on two guide blocks wrapping the rail, a stepper (chamfered body, shaft
      with its flat) driving a dual-gear extruder (tension lever, spring and
      screw), a push-fit coupler and the feed tube, a finned heatsink with
      its fan, the heat break, the heater block (cartridge, thermistor and
@@ -558,7 +558,7 @@
 			     filament inside as a travel move. -->
 			<path class="tube" d={RIG.feed} />
 			<path class="filament" d={RIG.feed} />
-			<path class="filament-run" d="M-400 18H-40C-30 18-22 9-16 3S0-1 0 4.6" />
+			<path class="filament-run" d="M-400 10H-40C-30 10-22 7-16 2S0-1 0 4.6" />
 			<!-- Drag-chain stub, the motor's cable through it. -->
 			<g class="chain">
 				<path class="wire" d="M27.5 1C27.5-1.5 29.5-1.6 31.5-1.6H49" />
@@ -570,13 +570,21 @@
 					d="M35.6-1.6h.01M40-1.6h.01M44.4-1.6h.01M33.4-1.6h.01M37.8-1.6h.01M42.2-1.6h.01M46.6-1.6h.01"
 				/>
 			</g>
-			<!-- Bearing blocks on the track (its groove through them), behind the plate. -->
-			{#each [-15.5, 37.5] as x (x)}
-				<g transform="translate({x} 0)">
-					<path class="body" d="M-3.6 16.2H3.6V27.8H-3.6Z" />
-					<path class="hatch b" d="M-2.6 17.2H2.6V26.8H-2.6Z" />
-					<path class="detail" d="M-3.6 20.8H3.6M-3.6 23.2H3.6M-2.4 16.2V27.8M2.4 16.2V27.8" />
-					<path class="pin" d="M-1.2 18.5h.01M1.2 18.5h.01M-1.2 25.5h.01M1.2 25.5h.01" />
+			<!-- Guide carriages on the rail, behind the plate, one at each end
+			     (local +x points outward): each block wraps the rail (y 16 to
+			     28, the bar's .truss) with a lip above and below it, the rail's
+			     edges and slot running through it as hidden lines; an end seal
+			     and a grease nipple on its outer face, four cap screws. -->
+			{#each [[-15, -1], [38, 1]] as [x, side] (x)}
+				<g transform="translate({x} 0) scale({side} 1)">
+					<path class="body" d="M4.4 14.2H5.8V29.8H4.4Z" />
+					<path class="body" d="M5.8 24.8H7.2V26.4H5.8Z" />
+					<circle class="body" cx="7.9" cy="25.6" r="0.75" />
+					<path class="body" d="M-4.4 13.4-3.6 12.6H3.6L4.4 13.4V30.6L3.6 31.4H-3.6L-4.4 30.6Z" />
+					<path class="hatch b" d="M-3.2 13.8H3.2V15.4H-3.2ZM-3.2 28.6H3.2V30.2H-3.2Z" />
+					<path class="hidden" d="M-4.4 16H4.4M-4.4 28H4.4M-4.4 20.2H4.4M-4.4 23.8H4.4" />
+					<path class="detail" d="M-4.4 15.6H4.4M-4.4 28.4H4.4" />
+					<path class="pin" d="M-2 14.3h.01M2 14.3h.01M-2 29.7h.01M2 29.7h.01" />
 				</g>
 			{/each}
 			<!-- Carriage plate. -->
@@ -718,7 +726,7 @@
 {#snippet silhouette()}
 	<svg viewBox="-20 0 40 76" focusable="false"
 		><path
-			d="M-13.5 15H35.5L37.5 17V37L35.5 39H-13.5L-15.5 37V17ZM13 3H31L34 6V24L31 27H13L10 24V6ZM-10 9H8L10 11V31L8 33H-10L-12 31V11ZM-7 33H20.2V46.4H-7ZM-1.5 46H1.5V50H-1.5ZM-9.2 49.4H9.2V62.6H-9.2ZM-4.2 62.4H4.2V66.4H3.2L1.05 75.2H-1.05L-3.2 66.4H-4.2ZM14.4 52A4.6 4.6 0 1 0 23.6 52 4.6 4.6 0 1 0 14.4 52ZM14.6 54.4 21.8 55.4 11.9 71.2 7.1 69.3Z"
+			d="M-19.4 12.6H-10.6V31.4H-19.4ZM33.6 12.6H42.4V31.4H33.6ZM-13.5 15H35.5L37.5 17V37L35.5 39H-13.5L-15.5 37V17ZM13 3H31L34 6V24L31 27H13L10 24V6ZM-10 9H8L10 11V31L8 33H-10L-12 31V11ZM-7 33H20.2V46.4H-7ZM-1.5 46H1.5V50H-1.5ZM-9.2 49.4H9.2V62.6H-9.2ZM-4.2 62.4H4.2V66.4H3.2L1.05 75.2H-1.05L-3.2 66.4H-4.2ZM14.4 52A4.6 4.6 0 1 0 23.6 52 4.6 4.6 0 1 0 14.4 52ZM14.6 54.4 21.8 55.4 11.9 71.2 7.1 69.3Z"
 		/></svg
 	>
 {/snippet}
@@ -733,7 +741,25 @@
 	data-compact={compact || undefined}
 >
 	<div class="shell gantry" bind:this={gantry}>
-		<span class="truss" aria-hidden="true"></span>
+		<!-- The rail: an aluminium guide extrusion (top face, chamfers, the
+		     slot the travel preview runs in, cap screws at the truss nodes),
+		     tied up to the truss by a bracket at each node, end stops at both
+		     ends. -->
+		<span class="truss" aria-hidden="true"
+			>{#each { length: 8 }, order (order)}<svg
+					class="mount"
+					style:--node={order + 1}
+					viewBox="-10 -9 20 10"
+					focusable="false"
+					><path class="body" d="M-3 -9H3L7.6 -1.6H-7.6Z" /><path
+						class="detail faint"
+						d="M0 -9V-1.6M-1.8 -6.2H1.8"
+					/><path class="body" d="M-9 -1.6H9V1H-9Z" /><path
+						class="pin"
+						d="M-6 -.3h.01M6 -.3h.01"
+					/></svg
+				>{/each}<span class="cap"></span><span class="cap end"></span></span
+		>
 		<span class="ticks-lit" aria-hidden="true" bind:this={ticksLit}></span>
 		<span class="toolpath" aria-hidden="true"></span>
 		<span class="travel" aria-hidden="true"><span class="travel-dash"></span></span>
@@ -821,6 +847,13 @@
 		--head-h: calc(76px * var(--head-scale));
 		--head-carriage: calc(22px * var(--head-scale));
 		--track-y: calc(var(--head-top) + var(--head-carriage));
+		/* The rail: 12 units of the head's drawing, centred on its carriage
+		   line, compacting with it; the tick scale under it (none compact)
+		   and where the tab grid ends short of the gantry (the readout). */
+		--rail-s: calc(var(--head-scale) * var(--compact));
+		--rail-h: calc(12px * var(--rail-s));
+		--tick-h: 3px;
+		--grid-end: 0px;
 		--bead-y: calc(var(--head-top) + var(--head-h));
 		--label-y: calc(var(--bead-y) - var(--label-h) - 2px);
 		--layer-h: 0.16rem;
@@ -860,6 +893,7 @@
 	}
 	.tab-menu[data-compact] {
 		--compact: var(--compact-scale);
+		--tick-h: 0px;
 		translate: 0 calc(-1 * var(--lift));
 	}
 	/* Mid-page (scripts know it is not stuck) the bar is bare: the scene
@@ -892,9 +926,14 @@
 		container-type: inline-size;
 	}
 
-	/* The track: the truss's front lower chord, a machined rail (a bright
-	   top edge, a body, a tick scale below) with fixings every 96px, the
-	   faint toolpath the beads are printed on. Ends fade out. */
+	/* The track: the truss's front lower chord, an aluminium guide rail
+	   the head's carriages wrap (the rig's blocks, 12 units tall about its
+	   carriage line, so the rail scales with the head and compacts with
+	   it): a bright top face over a chamfer, the dark slot down its middle
+	   (the travel preview runs in it), a lower chamfer and edge, a cap
+	   screw at every truss node, a tick scale below, a bracket up to the
+	   truss at each node and an end stop at each end. The lit ticks and
+	   the faint toolpath the beads are printed on fade out at the ends. */
 	.truss,
 	.ticks-lit,
 	.toolpath {
@@ -902,57 +941,174 @@
 		right: 0;
 		left: 0;
 		pointer-events: none;
+	}
+	.ticks-lit,
+	.toolpath {
 		-webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 		mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 	}
 	.truss,
 	.ticks-lit {
+		top: calc(var(--track-y) - 0.5 * var(--rail-h));
 		translate: 0 var(--drop);
 	}
 	.truss {
-		top: calc(var(--track-y) - 1px);
-		height: 4px;
-		border-top: 1.5px solid color-mix(in srgb, var(--color-heading) 72%, var(--color-steel));
-		background: linear-gradient(
-			color-mix(in srgb, var(--color-steel) 46%, transparent),
-			color-mix(in srgb, var(--color-steel) 16%, transparent)
-		);
-		box-shadow: 0 0 10px color-mix(in srgb, var(--accent-coral) 14%, transparent);
+		/* The truss nodes along the rail: two per tab, across the tab grid
+		   (which stops short of the readout on wide screens). */
+		--rail-pitch: calc((100cqw - var(--grid-end)) / 8);
+		--rail-line: color-mix(in srgb, var(--color-heading) 72%, var(--color-steel));
+		--rail-dark: color-mix(in srgb, var(--space-ground) 88%, black);
+		height: var(--rail-h);
+		border-radius: 1.5px;
+		background:
+			/* top face, catching the light */
+			linear-gradient(var(--rail-line), var(--rail-line)) 0 0 / 100% 1.5px no-repeat,
+			/* upper chamfer */
+			linear-gradient(color-mix(in srgb, var(--color-steel) 55%, transparent), transparent) 0
+				1.5px / 100% 24% no-repeat,
+			/* the slot: a dark channel between two lips */
+			linear-gradient(
+					color-mix(in srgb, var(--color-heading) 40%, transparent) 0 1px,
+					var(--rail-dark) 1px calc(100% - 1px),
+					color-mix(in srgb, var(--color-steel) 50%, transparent) calc(100% - 1px)
+				)
+				0 50% / 100% 34% no-repeat,
+			/* lower chamfer and edge */ linear-gradient(transparent, rgb(0 0 0 / 0.35)) 0 100% / 100% 24%
+				no-repeat,
+			linear-gradient(
+					color-mix(in srgb, var(--color-steel) 45%, transparent),
+					color-mix(in srgb, var(--color-steel) 45%, transparent)
+				)
+				0 100% / 100% 1px no-repeat,
+			/* the body: anodised steel over the night, a touch see-through */
+			linear-gradient(
+					color-mix(
+						in srgb,
+						color-mix(in srgb, var(--color-steel) 40%, var(--space-ground)) 90%,
+						transparent
+					),
+					color-mix(
+						in srgb,
+						color-mix(in srgb, var(--color-steel) 20%, var(--space-ground)) 90%,
+						transparent
+					)
+				);
+		box-shadow: 0 0 10px color-mix(in srgb, var(--accent-coral) 16%, transparent);
 	}
+	/* Cap screws in the slot, one at each truss node. */
 	.truss::before {
 		content: '';
 		position: absolute;
-		inset: -1px 0;
+		inset: 0;
 		background: radial-gradient(
-				circle,
-				color-mix(in srgb, var(--color-steel) 85%, transparent) 0 1.1px,
-				transparent 1.6px
+				circle closest-side,
+				var(--rail-dark) 0 26%,
+				color-mix(in srgb, var(--color-heading) 70%, var(--color-steel)) 30% 44%,
+				var(--rail-dark) 50% 58%,
+				transparent 64%
 			)
-			48px 50% / 96px 100% repeat-x;
+			calc(-0.5 * var(--rail-pitch)) 50% / var(--rail-pitch) 100% repeat-x;
 	}
+	/* The tick scale under the rail (dropped from the compact bar). */
 	.truss::after {
 		content: '';
 		position: absolute;
 		top: calc(100% + 2px);
 		right: 0;
 		left: 0;
-		height: 3px;
+		height: var(--tick-h);
 		background: repeating-linear-gradient(
 			90deg,
 			color-mix(in srgb, var(--color-steel) 34%, transparent) 0 1px,
 			transparent 1px 24px
 		);
+		-webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+		mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 	}
-	/* The same rail and ticks in gold, lit in a window that follows the
-	   head along the track (a clip-path Web Animation; hidden at rest). */
+	/* A bracket at each truss node, from the rail's top face up to the
+	   truss's vertical (TrussFragment.svelte): the head's line-art, sized
+	   with the rail. The compact bar has no truss behind it to tie to. */
+	.mount {
+		position: absolute;
+		bottom: calc(100% - 1px * var(--rail-s));
+		left: calc(var(--node) * var(--rail-pitch));
+		width: calc(20px * var(--rail-s));
+		height: calc(10px * var(--rail-s));
+		margin-left: calc(-10px * var(--rail-s));
+		overflow: visible;
+		opacity: 0.9;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: opacity 300ms ease;
+	}
+	.tab-menu[data-compact] .mount {
+		opacity: 0;
+	}
+	/* The last node is the grid's end: on narrower screens, the rail's. */
+	@media (max-width: 1099px) {
+		.mount:nth-of-type(8) {
+			display: none;
+		}
+	}
+	/* The last tab ends at the rail's end stop. Up to about 920px its
+	   centred label ("Skills", about 54px with its T-mark) would park the
+	   head's right guide block (its outer face 47 units past the nozzle)
+	   on the stop, so there the label keeps right only as far as leaves
+	   room for that block, the stop (0.75 of the rail's 12 units) and the
+	   arrival's overshoot (5px); wider, it stays centred under its node. */
+	@media (max-width: 939px) {
+		.tab:last-child {
+			justify-content: flex-end;
+			padding-inline-end: calc(
+				var(--bead-reach) + 1.175 * var(--head-w) + 9px * var(--head-scale) + 8px
+			);
+		}
+	}
+	/* End stops: a block clamped over each end, with a gold bumper inside. */
+	.cap {
+		position: absolute;
+		top: calc(-0.25 * var(--rail-h));
+		bottom: calc(-0.25 * var(--rail-h));
+		left: 0;
+		width: calc(0.75 * var(--rail-h));
+		border: 1px solid var(--rail-line);
+		border-radius: 2px;
+		background: var(--rig-ground);
+		box-shadow: 0 0 6px color-mix(in srgb, var(--accent-coral) 30%, transparent);
+	}
+	.cap::after {
+		content: '';
+		position: absolute;
+		top: 20%;
+		right: 1px;
+		bottom: 20%;
+		width: 1.5px;
+		border-radius: 1px;
+		background: var(--accent-gold);
+		box-shadow: 0 0 4px var(--accent-gold);
+	}
+	.cap.end {
+		right: 0;
+		left: auto;
+	}
+	.cap.end::after {
+		right: auto;
+		left: 1px;
+	}
+	/* The same rail edges, slot and ticks in gold, lit in a window that
+	   follows the head along the track (a clip-path Web Animation; hidden
+	   at rest). */
 	.ticks-lit {
-		top: calc(var(--track-y) - 1px);
-		height: 10px;
+		height: calc(var(--rail-h) + 2px + var(--tick-h));
 		opacity: 0;
 		background:
 			linear-gradient(var(--accent-gold), var(--accent-gold)) 0 0 / 100% 1.5px no-repeat,
-			repeating-linear-gradient(90deg, var(--accent-gold) 0 1px, transparent 1px 24px) 0 6px / 100%
-				3px no-repeat;
+			linear-gradient(var(--accent-gold), var(--accent-gold)) 0 calc(0.5 * var(--rail-h) - 0.5px) /
+				100% 1px no-repeat,
+			linear-gradient(var(--accent-gold), var(--accent-gold)) 0 calc(var(--rail-h) - 1px) / 100% 1px
+				no-repeat,
+			repeating-linear-gradient(90deg, var(--accent-gold) 0 1px, transparent 1px 24px) 0
+				calc(var(--rail-h) + 2px) / 100% var(--tick-h) no-repeat;
 		filter: drop-shadow(0 0 3px var(--accent-gold));
 	}
 	.toolpath {
@@ -977,6 +1133,9 @@
 		pointer-events: none;
 	}
 	@media (min-width: 1100px) {
+		.tab-menu {
+			--grid-end: var(--readout-w);
+		}
 		.readout {
 			display: block;
 		}
@@ -1015,10 +1174,13 @@
 	   on the track and a thin hanger down to the label. */
 	.hanger {
 		position: absolute;
-		top: calc(var(--track-y) + 3px + var(--drop));
+		top: calc(var(--track-y) + 0.5 * var(--rail-h) + 2px + var(--drop));
 		left: 50%;
 		width: 1px;
-		height: max(0px, calc(var(--label-y) - var(--track-y) - 7px - var(--drop)));
+		height: max(
+			0px,
+			calc(var(--label-y) - var(--track-y) - 0.5 * var(--rail-h) - 6px - var(--drop))
+		);
 		background: linear-gradient(
 			color-mix(in srgb, var(--color-steel) 60%, transparent),
 			color-mix(in srgb, var(--color-steel) 12%, transparent)
@@ -1273,6 +1435,7 @@
 	}
 	.hidden {
 		fill: none;
+		stroke: var(--color-heading);
 		stroke-width: calc(0.6 * var(--rig-line));
 		stroke-dasharray: 0.9 0.8;
 		stroke-opacity: 0.7;
@@ -1847,7 +2010,7 @@
 		.chain {
 			display: none;
 		}
-		.truss,
+		.truss::after,
 		.ticks-lit,
 		.toolpath {
 			-webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
@@ -1895,6 +2058,15 @@
 				animation: head-arrive linear both;
 				animation-timeline: --hero-runway;
 				animation-range: exit 44% exit 66%;
+			}
+			/* The left end stop lifts off as the head comes in from the left
+			   and clamps back on once it has passed (its block clears the
+			   stop from about exit 53% at every width), so the head never
+			   runs through it. */
+			:global(html:not([data-gcode='on'])) [data-rise] .cap:not(.end) {
+				animation: cap-gate linear both;
+				animation-timeline: --hero-runway;
+				animation-range: exit 44% exit 60%;
 			}
 			:global(html:not([data-gcode='on'])) [data-rise] .blades {
 				animation: fan-wake cubic-bezier(0.2, 0.6, 0.3, 1) both;
@@ -1952,6 +2124,14 @@
 			transform: none;
 		}
 	}
+	@keyframes cap-gate {
+		12.5%,
+		68.75% {
+			opacity: 0;
+			translate: 0 calc(-0.75 * var(--rail-h));
+			animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+		}
+	}
 	@keyframes fan-wake {
 		from {
 			transform: rotate(-1080deg);
@@ -1999,6 +2179,7 @@
 		.travel,
 		.fx,
 		.ticks-lit,
+		.mount,
 		.ghost {
 			display: none;
 		}
@@ -2017,6 +2198,7 @@
 		}
 		.fx,
 		.ticks-lit,
+		.mount,
 		.ghost {
 			display: none;
 		}

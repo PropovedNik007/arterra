@@ -157,11 +157,7 @@
 	}
 </script>
 
-<!-- data-rail-after: the pattern rail (PatternRail.svelte) stays hidden until
-     this hero has scrolled away and the tab bar is reached. It fills the
-     stage, whose bottom is the runway's once the hold is over, so that is
-     the moment the tab bar sticks under the header. -->
-<div class="helix" data-status={status} data-rail-after>
+<div class="helix" data-status={status}>
 	<div class="backdrop">
 		<div class="hero-photo" bind:this={photo} aria-hidden="true"></div>
 		<div class="hero-ornament" bind:this={ornament}>

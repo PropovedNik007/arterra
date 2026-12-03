@@ -14,8 +14,11 @@
  * Three depth layers (front, mid, back) let the page shift the deeper ones a
  * few pixels for parallax. Each layer has perimeters (cream lines with a warm
  * glow), soft perimeters (diagonals and the far face, dimmer), orange frames
- * (the solar array), infill (fine hatching), travel moves (gold dashes) and
- * seams (gold dots), like the hero's toolpath preview.
+ * (the solar arrays) over a faint tint (their cells), infill (fine hatching),
+ * travel moves (gold dashes) and seams (gold dots), like the hero's toolpath preview.
+ * Two solar wings, each its own shape: on the left a mast with blankets up
+ * and down, on the right a boom along the depth axis with one blanket
+ * toward the viewer (front layer) and one behind the truss (back layer).
  */
 
 /** One bay, the truss depth and height (units). */
@@ -32,12 +35,64 @@ export const CAMERA = { x: 400, y: -480, distance: 900 };
 const FIRST_BAY = -6;
 const LAST_BAY = 13;
 
-/** Where the drawing stops above (the solar wing leaves the frame). */
+/**
+ * The solar array wing's mast (x, units from the grid's left edge) and each
+ * blanket's span along its boom, from the mast (units).
+ */
+export const WING = { x: 32, blanket: /** @type {[number, number]} */ ([9, 58]) };
+
+/**
+ * The left wing's root: how tall its gimbal box is and where its upper
+ * blankets start (units above the top chord), low enough that they stay on
+ * screen until the head lands.
+ */
+export const WING_ROOT = { gimbal: 12, blanket: 24 };
+
+/**
+ * The solar array wing on the right, turned the other way: a rotary joint
+ * on the top face and a short boom along the depth axis, with one blanket
+ * reaching toward the viewer and one away behind the truss. The boom's
+ * pivot (x, y, z), its pitch (degrees, the near end up), each blanket's
+ * span along the boom from the pivot (units), its width either side of the
+ * boom and its beta tilt (degrees, about the boom).
+ */
+export const RIGHT_WING = {
+	x: 810,
+	y: -172,
+	z: 50,
+	pitch: 9,
+	near: /** @type {[number, number]} */ ([80, 420]),
+	far: /** @type {[number, number]} */ ([80, 470]),
+	half: 27,
+	beta: 22
+};
+
+/**
+ * A point of the right wing: s along the boom from the pivot (positive into
+ * the screen, so the far blanket), t across it (positive to the right).
+ * @param {number} s
+ * @param {number} t
+ * @returns {[number, number, number]}
+ */
+export function rightWingPoint(s, t) {
+	const pitch = (RIGHT_WING.pitch * Math.PI) / 180;
+	const beta = (RIGHT_WING.beta * Math.PI) / 180;
+	// The boom: into the screen and a little down (so its near end rises).
+	const ay = Math.sin(pitch);
+	const az = Math.cos(pitch);
+	// Across the boom, turned by beta about it (right and up, a touch back).
+	const wx = Math.cos(beta);
+	const wy = -Math.sin(beta) * az;
+	const wz = Math.sin(beta) * ay;
+	return [RIGHT_WING.x + t * wx, RIGHT_WING.y + s * ay + t * wy, RIGHT_WING.z + s * az + t * wz];
+}
+
+/** Where the drawing stops above (the left solar wing leaves the frame). */
 const TOP = VIEW.y - 40;
 
 /** @typedef {[number, number, number]} Point3 */
 /** @typedef {'front' | 'mid' | 'back'} Depth */
-/** @typedef {'per' | 'soft' | 'orange' | 'inf' | 'trav' | 'seams'} Kind */
+/** @typedef {'per' | 'soft' | 'orange' | 'cell' | 'inf' | 'trav' | 'seams'} Kind */
 /** @typedef {Record<Kind, string>} Layer */
 
 /**
@@ -73,9 +128,9 @@ function polyline(points, closed) {
 function createCanvas() {
 	/** @type {Record<Depth, Record<Kind, string[]>>} */
 	const parts = {
-		front: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] },
-		mid: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] },
-		back: { per: [], soft: [], orange: [], inf: [], trav: [], seams: [] }
+		front: { per: [], soft: [], orange: [], cell: [], inf: [], trav: [], seams: [] },
+		mid: { per: [], soft: [], orange: [], cell: [], inf: [], trav: [], seams: [] },
+		back: { per: [], soft: [], orange: [], cell: [], inf: [], trav: [], seams: [] }
 	};
 	return {
 		parts,
@@ -264,71 +319,122 @@ export function buildTruss() {
 	// Equipment boxes on the top face.
 	const boxes = [box(125, 180, 20, 18, 70), box(335, 430, 27, 12, 82), box(620, 675, 17, 30, 85)];
 
-	// The root of a solar array wing on the left: a mast through a gimbal box,
-	// two orange-framed blankets rising out of frame, one more hanging below.
-	const wingX = -60;
-	const wingZ = 50;
-	const angle = (34 * Math.PI) / 180;
-	const ux = Math.cos(angle);
-	const uz = Math.sin(angle);
-	const gimbal = box(wingX - 22, wingX + 22, 30, 20, 80);
-	strut('back', [wingX, yTop - 30, wingZ], [wingX, TOP, wingZ], 2.2, { chord: true });
-	strut('back', [wingX, yBottom + 4, wingZ], [wingX, VIEW.y + VIEW.height + 40, wingZ], 2.2, {
-		chord: true
-	});
 	/**
-	 * @param {number} u0
-	 * @param {number} u1
-	 * @param {number} y0 the end at the mast's root
-	 * @param {number} y1 the far end (out of frame)
+	 * A solar blanket: an orange frame and an inner frame over a tint of
+	 * cells, the stowage box at its root, cell rows and strings as infill,
+	 * a seam at the root. `at(s, t)` maps the blanket's length (s, from the
+	 * root s0 to the far end s1) and width (t0 to t1) into the drawing.
+	 * @param {Depth} depth
+	 * @param {(s: number, t: number) => Point3} at
+	 * @param {[number, number]} span s0 (the root) and s1 (the far end)
+	 * @param {[number, number]} width t0 and t1
+	 * @param {{ row?: number }} [options] cell row pitch along s
 	 */
-	function blanket(u0, u1, y0, y1) {
-		const dir = Math.sign(y1 - y0);
-		/** @param {number} u @param {number} y @returns {[number, number]} */
-		const at = (u, y) => project([wingX + u * ux, y, wingZ + u * uz]);
-		canvas.add('back', 'orange', polyline([at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1)], true));
+	function blanket(depth, at, [s0, s1], [t0, t1], { row = 19 } = {}) {
+		const dir = Math.sign(s1 - s0);
+		/** @param {number} s @param {number} t */
+		const p = (s, t) => project(at(s, t));
+		const outline = polyline([p(s0, t0), p(s0, t1), p(s1, t1), p(s1, t0)], true);
+		canvas.add(depth, 'orange', outline);
+		// The blanket's cells, as a faint tint, so the wing reads at a glance.
+		canvas.add(depth, 'cell', outline);
 		canvas.add(
-			'back',
+			depth,
 			'orange',
 			polyline(
-				[at(u0 + 4, y0 + 4 * dir), at(u1 - 4, y0 + 4 * dir), at(u1 - 4, y1), at(u0 + 4, y1)],
+				[p(s0 + 4 * dir, t0 + 4), p(s0 + 4 * dir, t1 - 4), p(s1, t1 - 4), p(s1, t0 + 4)],
 				true
 			)
 		);
 		// The stowage box at the root.
 		canvas.add(
-			'back',
+			depth,
 			'orange',
-			polyline([at(u0, y0), at(u1, y0), at(u1, y0 - 12 * dir), at(u0, y0 - 12 * dir)], true)
+			polyline([p(s0, t0), p(s0, t1), p(s0 - 12 * dir, t1), p(s0 - 12 * dir, t0)], true)
 		);
 		// Cell rows and strings.
-		for (let y = y0 + 20 * dir; dir * (y1 - y) > 0; y += 19 * dir) {
-			canvas.add('back', 'inf', polyline([at(u0 + 5, y), at(u1 - 5, y)], false));
+		for (let s = s0 + 20 * dir; dir * (s1 - s) > 0; s += row * dir) {
+			canvas.add(depth, 'inf', polyline([p(s, t0 + 5), p(s, t1 - 5)], false));
 		}
 		for (let column = 1; column < 5; column += 1) {
-			const u = u0 + ((u1 - u0) * column) / 5;
-			canvas.add('back', 'inf', polyline([at(u, y0 + 5 * dir), at(u, y1)], false));
+			const t = t0 + ((t1 - t0) * column) / 5;
+			canvas.add(depth, 'inf', polyline([p(s0 + 5 * dir, t), p(s1, t)], false));
 		}
-		seam('back', [wingX + u0 * ux, y0, wingZ + u0 * uz]);
+		seam(depth, at(s0, t0));
 	}
-	blanket(-95, -12, yTop - 42, TOP);
-	blanket(12, 95, yTop - 42, TOP);
-	blanket(-95, -14, yBottom + 40, VIEW.y + VIEW.height + 40);
 
-	// A ribbed radiator on the right, angled down and back, leaving the frame.
-	const radX = 880;
-	const radZ = 0.45 * z;
-	const along = /** @type {Point3} */ ([0.55, 0.75, 0.36]);
+	// The root of a solar array wing on the left: a mast through a gimbal box,
+	// two orange-framed blankets rising out of frame, one more hanging below.
+	// It stands over the first tab's left part, so both blankets are in the
+	// frame from 1024px up (the window's edge is 13 to 40 units left of the
+	// grid there), the lower one and the mast clear of the first label
+	// (about 67 units in); the upper ones rise well above the labels, from
+	// a low gimbal so they stay on screen until the head lands.
+	const wingX = WING.x;
+	const wingZ = 50;
+	const angle = (34 * Math.PI) / 180;
+	const ux = Math.cos(angle);
+	const uz = Math.sin(angle);
+	const gimbal = box(wingX - 22, wingX + 22, WING_ROOT.gimbal, 20, 80);
+	strut('back', [wingX, yTop - WING_ROOT.gimbal, wingZ], [wingX, TOP, wingZ], 2.2, { chord: true });
+	strut('back', [wingX, yBottom + 4, wingZ], [wingX, VIEW.y + VIEW.height + 40, wingZ], 2.2, {
+		chord: true
+	});
+	/** @param {number} y @param {number} u @returns {Point3} */
+	const mast = (y, u) => [wingX + u * ux, y, wingZ + u * uz];
+	const [inner, outer] = WING.blanket;
+	const upper = yTop - WING_ROOT.blanket;
+	blanket('back', mast, [upper, TOP], [-outer, -inner]);
+	blanket('back', mast, [upper, TOP], [inner, outer]);
+	blanket('back', mast, [yBottom + 40, VIEW.y + VIEW.height + 40], [-outer, -inner - 2]);
+
+	// The wing on the right does not mirror it: a rotary joint on the top
+	// face, a short pylon up to a boom along the depth axis, and two
+	// blankets on that boom, one reaching toward the viewer (the front
+	// layer, so the fly-by moves it most) and one away behind the truss
+	// (the back layer). Each is tilted a little about the boom, so both
+	// read as foreshortened panels on a diagonal: the near one down to the
+	// right, above the bar and right of the last label, out of frame; the
+	// far one up to the left, over the last bays.
+	const jointTop = yTop - 22;
+	const joint = box(RIGHT_WING.x - 20, RIGHT_WING.x + 20, yTop - jointTop, 26, 74);
+	strut('mid', [RIGHT_WING.x, jointTop, RIGHT_WING.z], rightWingPoint(0, 0), 2.2, { chord: true });
+	const [nearRoot, nearEnd] = RIGHT_WING.near;
+	const [farRoot] = RIGHT_WING.far;
+	// The boom, between the two stowage boxes.
+	strut('mid', rightWingPoint(12 - nearRoot, 0), rightWingPoint(farRoot - 12, 0), 2.4, {
+		chord: true
+	});
+	// The boom's clamp plate on the pylon, and two braces down to the joint.
+	/** @param {Point3} p @param {Point3} q @returns {Point3} */
+	const minus = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+	const clamp = rightWingPoint(-10, -12);
+	face('mid', clamp, minus(rightWingPoint(-10, 12), clamp), minus(rightWingPoint(10, -12), clamp), {
+		inset: 2.5,
+		step: 5
+	});
+	for (const side of [-1, 1]) {
+		const foot = /** @type {Point3} */ ([RIGHT_WING.x, jointTop, RIGHT_WING.z + 16 * side]);
+		strut('mid', rightWingPoint(40 * side, 0), foot, 1.1, { soft: true });
+	}
+	const half = RIGHT_WING.half;
+	blanket('front', rightWingPoint, [-nearRoot, -nearEnd], [-half, half], { row: 24 });
+	blanket('back', rightWingPoint, RIGHT_WING.far, [-half, half], { row: 24 });
+	seam('mid', rightWingPoint(0, 0));
+
+	// A ribbed radiator under the right end, angled down and back from the
+	// far bottom chord, right of the readout, leaving the frame below.
+	const radX = 990;
+	const along = /** @type {Point3} */ ([0.3, 0.8, 0.52]);
 	const across = /** @type {Point3} */ ([0.8, -0.6, 0]);
-	const radLength = 520;
-	const radWidth = 34;
-	const root = box(radX - 16, radX + 16, 20, 25, 70);
+	const radLength = 300;
+	const radWidth = 24;
 	/** @param {number} s @param {number} t @returns {[number, number]} */
 	const rad = (s, t) =>
 		project([
 			radX + along[0] * s + across[0] * t,
-			yTop - 10 + along[1] * s + across[1] * t,
-			radZ + along[2] * s + across[2] * t
+			yBottom + 6 + along[1] * s + across[1] * t,
+			z + along[2] * s + across[2] * t
 		]);
 	canvas.add(
 		'back',
@@ -355,7 +461,8 @@ export function buildTruss() {
 	for (let s = 12; s < radLength; s += 11) {
 		canvas.add('back', 'inf', polyline([rad(s, -radWidth + 5), rad(s, radWidth - 5)], false));
 	}
-	seam('back', [radX, yTop - 10, radZ]);
+	const radRoot = /** @type {Point3} */ ([radX, yBottom + 6, z]);
+	seam('back', radRoot);
 
 	// Travel moves between the islands, like the hero's dashed hops.
 	/** @param {Point3} p @param {Point3} q */
@@ -367,7 +474,7 @@ export function buildTruss() {
 	hop(gimbal, boxes[0]);
 	hop(boxes[0], boxes[1]);
 	hop(boxes[1], boxes[2]);
-	hop(boxes[2], root);
+	hop(boxes[2], joint);
 
 	/** @type {Record<Depth, Layer>} */
 	const layers = /** @type {Record<Depth, Layer>} */ ({});

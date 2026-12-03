@@ -8,6 +8,7 @@
 	import { onDestroy } from 'svelte';
 	import PrintHeadTabs from '#lib/components/ui/PrintHeadTabs.svelte';
 	import { PRINT_CLASS } from '#lib/design/effects/printReveal.js';
+	import { glideTo } from '#lib/design/effects/glide.js';
 	import { cv, cvProjectPath } from '#lib/content/cv.js';
 
 	let { data } = $props();
@@ -39,6 +40,16 @@
 	let leaveTimer;
 	/** @type {number | undefined} */
 	let scrollFrame;
+	/** Stops the scroll cue's glide down to the tab bar, while it runs. */
+	/** @type {(() => void) | undefined} */
+	let stopGlide;
+	/**
+	 * The scroll cue is gone once the page has moved this share of the
+	 * window (the JS path: reduced motion and engines without scroll
+	 * timelines; elsewhere CSS fades it with the scroll itself).
+	 */
+	const CUE_GONE_AT = 0.04;
+	let cueGone = $state(false);
 
 	/**
 	 * @param {number} count
@@ -134,6 +145,8 @@
 			leave(previous, stuck ? anchorTop - headerHeight : 0);
 		}
 		activeTab = tab;
+		stopGlide?.();
+		stopGlide = undefined;
 		if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
 		scrollFrame = requestAnimationFrame(() => {
 			scrollFrame = undefined;
@@ -212,9 +225,63 @@
 		};
 	});
 
+	$effect(() => {
+		let frame = 0;
+		const update = () => {
+			frame = 0;
+			cueGone = window.scrollY > CUE_GONE_AT * window.innerHeight;
+		};
+		const schedule = () => {
+			if (!frame) frame = requestAnimationFrame(update);
+		};
+		update();
+		window.addEventListener('scroll', schedule, { passive: true });
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('scroll', schedule);
+		};
+	});
+
+	/**
+	 * The scroll cue: down to the tab bar in a slow glide (glide.js, about
+	 * three seconds), so the hold's whole choreography plays on the way: the
+	 * stars rain, the sign leaves, the station flies in and the head arrives
+	 * as the bar sticks. Any wheel, touch, press, scroll key or scroll of the
+	 * reader's own (the scrollbar) hands the page back at once; reduced
+	 * motion jumps. Without scripts the link's own #portfolio jump does the
+	 * same. From the keyboard, focus follows to the active tab once the
+	 * glide arrives (not when the reader stopped it), so the next key works
+	 * the tabs.
+	 * @param {MouseEvent} event
+	 */
+	function toPortfolio(event) {
+		const anchor = tabAnchor;
+		if (!anchor) return;
+		event.preventDefault();
+		const keyboard = event.detail === 0;
+		stopGlide?.();
+		// Where the anchor sits under the header (its scroll margin): read
+		// every frame, so a hold that comes or goes mid-glide moves it along.
+		const target = () =>
+			window.scrollY +
+			anchor.getBoundingClientRect().top -
+			(parseFloat(getComputedStyle(anchor).scrollMarginTop) || 0);
+		stopGlide = glideTo(target, {
+			duration: prefersReducedMotion() ? 0 : undefined,
+			// Focus follows only a glide that arrived: one the reader stopped
+			// leaves the tabs off screen, where a focused tab would scroll.
+			onEnd: (arrived) => {
+				stopGlide = undefined;
+				if (arrived && keyboard)
+					document.getElementById(tabId(activeTab))?.focus({ preventScroll: true });
+			}
+		});
+	}
+
 	onDestroy(() => {
 		clearTimeout(leaveTimer);
 		if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame);
+		stopGlide?.();
 	});
 
 	/** @param {string} tab */
@@ -264,7 +331,6 @@
 				{flow}
 				bind:status={heroStatus}
 			/>
-			<div class="scroll-cue scroll-drift" aria-hidden="true"><span></span></div>
 			<div class="shell hero-inner scroll-drift">
 				<div class="hero-copy">
 					<p class="eyebrow">{cv.headline} · {cv.location}</p>
@@ -291,10 +357,37 @@
 					</div>
 				</div>
 			</div>
+			<!-- The scroll cue: a chevron flying down at the foot of the first
+			     screen, so nobody takes the hero for the whole page. A real link
+			     (after the buttons in the tab order) that skips the hero to the
+			     tab bar, so it serves touch and keyboard alike, not only as a
+			     hint; it fades out with the first scroll and leaves the tab
+			     order once gone. -->
+			<a
+				class="scroll-cue"
+				href="#portfolio"
+				aria-label="Scroll to portfolio"
+				data-gone={cueGone || undefined}
+				onclick={toPortfolio}
+			>
+				<svg class="cue-glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+					<path class="cue-trail" d="M8 4.5l8 8 8-8" />
+					<path class="cue-head" d="M4.5 13l11.5 11.5 11.5-11.5" />
+				</svg>
+			</a>
 		</div>
 	</section>
 
-	<div class="tab-anchor" bind:this={tabAnchor} aria-hidden="true"></div>
+	<!-- data-rail-gate: the pattern rail (PatternRail.svelte) grows in once
+	     this line reaches its top, which is where the tab bar sticks under
+	     the header, and draws back up when the page goes back above it. -->
+	<div
+		id="portfolio"
+		class="tab-anchor"
+		bind:this={tabAnchor}
+		aria-hidden="true"
+		data-rail-gate
+	></div>
 	<PrintHeadTabs
 		{tabs}
 		active={activeTab}
@@ -547,7 +640,12 @@
 		   the hero's box uncovered. */
 		--hero-ground: var(--space-ground);
 		--hero-pad-top: clamp(6rem, 12vh, 8rem);
-		--hero-pad-bottom: clamp(2.5rem, 7vh, 5rem);
+		/* The scroll cue's box (a touch target), its gap to the window's
+		   foot, and the room the copy leaves for it under the buttons. */
+		--cue-size: 3.5rem;
+		--cue-gap: var(--space-4);
+		--cue-room: calc(var(--cue-size) + 2 * var(--cue-gap) + env(safe-area-inset-bottom, 0px));
+		--hero-pad-bottom: max(clamp(2.5rem, 7vh, 5rem), var(--cue-room));
 		/* The eternity sign's box (static ornament, WebGL sign and the photo's
 		   Helix eye all frame on it, HelixHero.svelte). Wide screens: right of
 		   the copy, the ring (0.902 of the box) about 0.6 of the hero's
@@ -625,10 +723,120 @@
 		max-width: calc(100% - var(--sign-room));
 		container-type: inline-size;
 	}
-	/* A quiet scroll cue under the hero on wide screens, only where scroll
-	   motion runs; it fades out over the first scroll steps. */
+	/* The scroll cue (markup above): at the foot of the first screen, laid
+	   out from the top in the small viewport, so a phone's URL bar never
+	   covers it, centred and clear of the buttons (the copy's bottom padding
+	   is --cue-room). A cream chevron and a coral one fly down and fade
+	   in turn, over and over; the link itself fades out with the first
+	   scroll. Two boxes, so the loop (the glyph) and the scroll fade (the
+	   link) never share an animation. */
 	.scroll-cue {
-		display: none;
+		position: absolute;
+		top: calc(100vh - var(--cue-size) - var(--cue-gap) - env(safe-area-inset-bottom, 0px));
+		top: calc(100svh - var(--cue-size) - var(--cue-gap) - env(safe-area-inset-bottom, 0px));
+		left: 50%;
+		z-index: 3;
+		display: grid;
+		place-items: center;
+		width: var(--cue-size);
+		height: var(--cue-size);
+		margin-left: calc(-0.5 * var(--cue-size));
+		border-radius: var(--radius-full);
+		color: var(--color-heading);
+		/* A night halo, so it reads over the brightest stars. */
+		filter: drop-shadow(0 0 0.4rem var(--hero-ground));
+		transition: color var(--duration-fast) ease;
+	}
+	.scroll-cue:hover {
+		color: var(--accent-coral-soft);
+		text-decoration: none;
+	}
+	.scroll-cue:focus-visible {
+		outline: 2px solid var(--accent-coral);
+		outline-offset: 2px;
+	}
+	.cue-glyph {
+		display: block;
+		width: 80%;
+		height: 80%;
+		overflow: visible;
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.cue-head {
+		stroke: currentColor;
+		stroke-width: 2.6;
+	}
+	.cue-trail {
+		stroke: var(--accent-coral);
+		stroke-width: 2;
+		stroke-opacity: 0.75;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		/* Each chevron flies down and fades, half a flight apart, so one
+		   is always in sight. */
+		.cue-glyph path {
+			animation: cue-fly var(--cue-loop) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+		}
+		.cue-glyph .cue-trail {
+			animation-delay: calc(-0.5 * var(--cue-loop));
+		}
+		/* Fades with the scroll itself, gone (and out of the tab order) a
+		   short way in. */
+		@supports (animation-timeline: scroll()) {
+			.scroll-cue {
+				animation: cue-leave linear both;
+				animation-timeline: scroll(root);
+				animation-range: 0 var(--cue-leave);
+			}
+		}
+	}
+	/* Reduced motion (a still chevron) and engines without scroll
+	   timelines: gone as soon as the page moves (cueGone, set by script). */
+	@media (prefers-reduced-motion: reduce) {
+		.scroll-cue[data-gone] {
+			visibility: hidden;
+			opacity: 0;
+		}
+	}
+	@supports not (animation-timeline: scroll()) {
+		.scroll-cue {
+			transition:
+				color var(--duration-fast) ease,
+				opacity var(--duration-base) ease,
+				visibility 0s linear;
+		}
+		.scroll-cue[data-gone] {
+			visibility: hidden;
+			opacity: 0;
+			transition:
+				color var(--duration-fast) ease,
+				opacity var(--duration-base) ease,
+				visibility 0s linear var(--duration-base);
+		}
+	}
+	/* In the glyph's own units (a 32-unit box). */
+	@keyframes cue-fly {
+		0% {
+			opacity: 0;
+			translate: 0 -7px;
+		}
+		30%,
+		62% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			translate: 0 8px;
+		}
+	}
+	@keyframes cue-leave {
+		to {
+			opacity: 0;
+			visibility: hidden;
+			translate: 0 var(--space-4);
+		}
 	}
 	@supports (animation-timeline: view()) {
 		@media screen and (min-width: 901px) and (prefers-reduced-motion: no-preference) {
@@ -641,30 +849,6 @@
 				animation-range:
 					0 var(--drift-range),
 					var(--hero-fade-start) var(--drift-range);
-			}
-			.scroll-cue {
-				--cue-width: 1px;
-				--cue-duration: 2.4s;
-				position: absolute;
-				bottom: clamp(var(--space-4), 3vh, var(--space-6));
-				left: 50%;
-				z-index: 2;
-				display: block;
-				width: var(--cue-width);
-				height: var(--space-7);
-				margin-left: calc(-0.5 * var(--cue-width));
-				overflow: hidden;
-				background: color-mix(in srgb, var(--hero-fg) 22%, transparent);
-				pointer-events: none;
-				--drift-range: 30vh;
-				--drift-opacity: 0;
-			}
-			.scroll-cue span {
-				display: block;
-				width: 100%;
-				height: 40%;
-				background: linear-gradient(transparent, var(--hero-accent));
-				animation: cue-run var(--cue-duration) var(--ease-out) infinite;
 			}
 		}
 	}
@@ -707,15 +891,18 @@
 				animation-timeline: --hero-runway;
 				animation-range: contain 10% contain 80%;
 			}
-			/* Portrait: the copy is gone by the middle of the hold, as in the
-			   lab, so the rain has the screen. */
+			/* Portrait: a shorter hold (--hold below), and the copy leaves
+			   over all of it, the sign a little after it as the stage starts
+			   to go (scene.js, SIGN_GONE_BY), so the station comes up into
+			   the frame as they leave and the rain never has the screen to
+			   itself. */
 			@media (max-aspect-ratio: 21/20), (max-width: 760px) {
 				:global(html:not([data-gcode='on'])) .tab-flow:not([data-hero='fallback']) .hero-inner,
 				:global(html:not([data-gcode='on']))
 					.tab-flow:not([data-hero='fallback'])
 					.stage
 					:global(.scrim) {
-					animation-range: contain 0% contain 55%;
+					animation-range: contain 0% contain 100%;
 				}
 			}
 		}
@@ -740,16 +927,14 @@
 			opacity: var(--hero-fade-to);
 		}
 	}
-	@keyframes cue-run {
-		from {
-			translate: 0 -100%;
-		}
-		to {
-			translate: 0 260%;
-		}
-	}
+	/* The G-code plate view and print: no cue. */
 	:global(html[data-gcode='on']) .scroll-cue {
 		display: none;
+	}
+	@media print {
+		.scroll-cue {
+			display: none;
+		}
 	}
 	.hero-copy > * {
 		animation: rise 650ms var(--ease-out) both;
@@ -851,6 +1036,10 @@
 			--disc-y: calc(var(--header-h) + var(--sign-gap) + 0.5 * var(--sign-size));
 			--sign-room: 0px;
 			--photo-cover-y: 0;
+			/* The hold, shorter than a whole window: the tab bar follows the
+			   runway, so this is how soon the station can come into view
+			   once the sign and the copy have left. */
+			--hold: 60lvh;
 			/* The copy sits at the bottom: a shorter fade keeps its night. */
 			--scrim-feather: clamp(2.5rem, 8vh, 4.5rem);
 			/* A wider eye than 1.2: the sign's own glow hides a tight one. */
@@ -866,7 +1055,7 @@
 			align-content: end;
 			/* The ring is 0.902 of the sign's box. */
 			padding: calc(var(--header-h) + var(--sign-gap) + 0.902 * var(--sign-size) + var(--space-3)) 0
-				clamp(var(--space-8), 7svh, var(--space-9));
+				max(clamp(var(--space-8), 7svh, var(--space-9)), var(--cue-room));
 		}
 		h1 {
 			font-size: max(2.6rem, min(5.5rem, 17cqi));
@@ -877,9 +1066,11 @@
 	@media (max-width: 600px) {
 		.landing {
 			--sign-size: min(76vw, 34svh);
+			--cue-size: 3rem;
+			--cue-gap: var(--space-2);
 		}
 		.hero-inner {
-			padding-bottom: clamp(var(--space-4), 4svh, var(--space-6));
+			padding-bottom: var(--cue-room);
 		}
 		.hero-copy .eyebrow {
 			margin-bottom: var(--space-3);
@@ -894,11 +1085,13 @@
 			margin-top: var(--space-4);
 		}
 	}
-	/* Short phones: a smaller sign still, so the copy fits the window (the
+	/* Short phones: a smaller sign still, and the scroll cue at the
+	   smallest touch target, so the copy and the cue fit the window (the
 	   stage holds still at the top, so nothing below it would show). */
 	@media (max-width: 600px) and (max-height: 720px) {
 		.landing {
-			--sign-size: min(76vw, 26svh);
+			--sign-size: min(72vw, 22svh);
+			--cue-size: 2.75rem;
 		}
 	}
 	.tab-anchor {

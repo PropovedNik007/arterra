@@ -3,8 +3,6 @@
 	const WIDE = '(min-width: 80rem)';
 	/** Share of the page's scroll speed the runner moves at. */
 	const RATE = 0.4;
-	/** Reveal after `[data-rail-after]`: scroll distance of the fade-in, in px. */
-	const REVEAL_SPAN = 160;
 	/** Painted attributes per paint kind, for the static tiles. */
 	const STROKE_ATTRS = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
 
@@ -44,8 +42,10 @@
 	 * same drawing as one repeating background image. Fixed to the viewport,
 	 * the runner scrolls at a fraction of the page's speed (parallax), wrapping
 	 * by whole tiles, and fades out as the footer arrives. On a page with a
-	 * `[data-rail-after]` element (the home hero), it stays hidden until that
-	 * element has scrolled away, then fades in.
+	 * `[data-rail-gate]` line (Home: where its tab bar sticks), it stays
+	 * hidden until that line reaches the rail's top, then grows down from
+	 * the header (a clip, tokens.css --rail-grow); back above the line it
+	 * draws up out of sight again, and the next crossing grows it anew.
 	 *
 	 * Hidden from assistive tech and never a pointer target.
 	 *
@@ -64,6 +64,8 @@
 	let strip = $state();
 	/** @type {SVGSVGElement | undefined} */
 	let live = $state();
+	/** On a page with a `[data-rail-gate]` line: whether the page is past it. */
+	let gate = $state(/** @type {'open' | 'closed' | undefined} */ (undefined));
 
 	$effect(() => {
 		const query = window.matchMedia(WIDE);
@@ -100,30 +102,29 @@
 		tiles = tileUrl(rail, colours);
 	});
 
-	// Reveal after an opening section (the home hero, `[data-rail-after]`):
-	// hidden until its bottom edge reaches the rail's top, which is where the
-	// home tab bar sticks under the header, then fading
-	// in over the next REVEAL_SPAN px of scroll. Re-read on every navigation (the same rail can
-	// serve Home and FAQ). Opacity only, so it also applies in reduced motion.
+	// The gate (Home, `[data-rail-gate]`): closed until that line reaches
+	// the rail's top (the header's foot, where the home tab bar sticks,
+	// with the bar's own 1px tolerance), open from there on down the whole
+	// page, so the runner never draws back while the bar scrolls on past
+	// the tab section. Geometry, not the bar's stuck state, which ends
+	// below its section. Re-read on every navigation (the same rail can
+	// serve Home and FAQ); immediately, so Home never paints a full runner
+	// at the top before it is closed.
 	$effect(() => {
 		void page.url.pathname;
 		const el = root;
 		if (!el) return;
-		let anchor = /** @type {HTMLElement | null} */ (null);
+		let line = /** @type {HTMLElement | null} */ (null);
 		let frame = 0;
 		const update = () => {
 			frame = 0;
-			anchor = anchor?.isConnected ? anchor : document.querySelector('[data-rail-after]');
-			if (!anchor) {
-				el.style.removeProperty('--rail-reveal');
+			line = line?.isConnected ? line : document.querySelector('[data-rail-gate]');
+			if (!line) {
+				gate = undefined;
 				return;
 			}
-			const top = el.getBoundingClientRect().top;
-			const after = anchor.getBoundingClientRect().bottom - top;
-			el.style.setProperty(
-				'--rail-reveal',
-				Math.min(1, Math.max(0, -after / REVEAL_SPAN)).toFixed(3)
-			);
+			const past = line.getBoundingClientRect().top <= el.getBoundingClientRect().top + 1;
+			gate = past ? 'open' : 'closed';
 		};
 		const schedule = () => {
 			if (!frame) frame = requestAnimationFrame(update);
@@ -172,7 +173,13 @@
 </script>
 
 {#if wide && rail}
-	<div class="pattern-rail" bind:this={root} data-rail={rail.name} aria-hidden="true">
+	<div
+		class="pattern-rail"
+		bind:this={root}
+		data-rail={rail.name}
+		data-gate={gate}
+		aria-hidden="true"
+	>
 		<div class="strip" bind:this={strip} style:--rail-duration="{rail.duration}s">
 			<svg
 				bind:this={live}
@@ -253,6 +260,30 @@
 			opacity: 0;
 		}
 	}
+	/* Behind a gate (Home): out of sight until the page is past the line,
+	   then it grows down from the top edge, like a runner rolled out under
+	   the stuck bar; back above the line it draws up, quicker. A clip on
+	   the frame (inset in both states, so the change always eases), apart
+	   from the footer's opacity and the strip's parallax. Reduced motion:
+	   no growing, the runner just shows (and fades) at once. */
+	@media (prefers-reduced-motion: no-preference) {
+		.pattern-rail[data-gate='closed'] {
+			clip-path: inset(0 0 100% 0);
+			transition: clip-path var(--rail-retract) var(--rail-retract-ease);
+		}
+		.pattern-rail[data-gate='open'] {
+			clip-path: inset(0 0 0 0);
+			transition: clip-path var(--rail-grow) var(--rail-grow-ease);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pattern-rail[data-gate] .strip {
+			transition: opacity var(--duration-base) ease;
+		}
+		.pattern-rail[data-gate='closed'] .strip {
+			opacity: 0;
+		}
+	}
 	@media print {
 		.pattern-rail {
 			display: none;
@@ -262,7 +293,7 @@
 	.strip {
 		/* One group opacity for every tile, so nothing darkens where tiles or
 		   shapes overlap. */
-		opacity: calc(var(--rail-alpha) * var(--rail-reveal, 1));
+		opacity: var(--rail-alpha);
 		will-change: translate;
 	}
 	.tile {

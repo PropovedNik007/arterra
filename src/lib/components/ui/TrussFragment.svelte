@@ -18,14 +18,14 @@
 	 * With `rise`, the station is already out there and the camera flies
 	 * past it over the page's --hero-runway timeline: it comes up into the
 	 * frame from below and a little to the side, the front face fastest, the
-	 * far bays and the solar wing's root slower and from a little further
+	 * far bays and the solar wings' far parts slower and from a little further
 	 * off (scaled down, turned a touch), and every layer eases onto its
 	 * face-on resting view before the tabs come in. Transforms only (never a
 	 * clip or a drawn line); the bar's track (PrintHeadTabs.svelte) rides
 	 * the same keyframes as the front face, so they never part. Under the
 	 * same gate as the bar's arrival; everywhere else it is simply there.
 	 * Stuck (the bar under the header): it fades almost away. Phones: the
-	 * front face only. Hidden in print and forced colours.
+	 * front face and the middle bays. Hidden in print and forced colours.
 	 *
 	 * @type {{ rise?: boolean, stuck?: boolean | null }}
 	 */
@@ -84,6 +84,7 @@
 			{#each DEPTHS as depth (depth)}
 				{@const layer = truss.layers[depth]}
 				<svg class="layer {depth}" viewBox={view} focusable="false">
+					{#if layer.cell}<path class="cell" d={layer.cell} />{/if}
 					<g class="per">
 						<g class="glow">
 							<path d={layer.per} />
@@ -192,8 +193,19 @@
 	.glow .soft {
 		stroke-opacity: 0.6;
 	}
+	/* The solar wings (orange frames over a tint of cells) read a little
+	   stronger than the struts: they are the station's big surfaces,
+	   thin-lined. The right wing's near blanket is in the front layer, its
+	   far one in the back, with the same tint and line weight. */
 	.glow.orange {
 		stroke: var(--accent-gold);
+		stroke-width: 4;
+		stroke-opacity: 0.42;
+	}
+	.cell {
+		fill: color-mix(in srgb, var(--accent-coral) 45%, var(--accent-gold));
+		fill-opacity: 0.2;
+		stroke: none;
 	}
 	.line {
 		stroke: var(--color-heading);
@@ -204,7 +216,7 @@
 	}
 	.line .orange {
 		stroke: color-mix(in srgb, var(--accent-coral) 55%, var(--accent-gold));
-		stroke-width: 1.2;
+		stroke-width: 1.6;
 	}
 	.inf {
 		stroke: var(--color-text);
@@ -285,13 +297,14 @@
 		}
 	}
 
-	/* Phones and small tablets: the front face only, lighter. */
+	/* Phones and small tablets: lighter, the front face and the middle
+	   bays only (two static drawings, one composited transform each), so
+	   the fly-by still has depth. */
 	@media (max-width: 760px) {
 		.fragment {
 			--frag-rest: 0.24;
 			--track-y: 25.6px;
 		}
-		.mid,
 		.back {
 			display: none;
 		}

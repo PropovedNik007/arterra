@@ -80,6 +80,17 @@
 	--station-fly-y: max(18vh, calc(64cqw - 24vh));
 	--station-fly-range: contain 66% exit 30%;
 	--station-fly-ease: cubic-bezier(0.3, 0.42, 0.28, 1);
+	/* The home hero's scroll cue (+page.svelte): one flight of its
+	   chevron, and how far into the page's scroll it has faded away. */
+	--cue-loop: 1.9s;
+	--cue-leave: 12vh;
+	/* The pattern rail on Home (PatternRail.svelte, data-rail-gate): it
+	   grows down from the header once the tab bar sticks, and draws back
+	   up, quicker, when the page goes back above that line. */
+	--rail-grow: 1100ms;
+	--rail-grow-ease: cubic-bezier(0.4, 0, 0.2, 1);
+	--rail-retract: 320ms;
+	--rail-retract-ease: cubic-bezier(0.55, 0, 0.75, 0.3);
 
 	/* Small icons and chart legend markers. */
 	--icon-sm: 1rem;
@@ -212,6 +223,15 @@
 @media (max-width: 760px) {
 	:root {
 		--header-h: 5.75rem;
+	}
+}
+
+/* Phones: the station starts closer to its rest, so it is in the frame
+   as the hero's sign and copy leave (the home hold is shorter here too,
+   +page.svelte). */
+@media (max-width: 600px) {
+	:root {
+		--station-fly-y: max(10vh, calc(64cqw - 24vh));
 	}
 }
 
