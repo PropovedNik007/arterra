@@ -32,8 +32,12 @@
 		/>
 	</div>
 	{#if data.discipline === 'boxing'}
-		<a class="club" href="https://unity-fight.club/feed" target="_blank" rel="noopener noreferrer"
-			><span>Training home</span><strong>Unity Fight Club</strong><small
+		<a
+			class="club surface tint-quiet"
+			href="https://unity-fight.club/feed"
+			target="_blank"
+			rel="noopener noreferrer"
+			><span class="surface-title">Training home</span><strong>Unity Fight Club</strong><small
 				>Vienna · Visit club <span aria-hidden="true">↗</span></small
 			></a
 		>
@@ -88,31 +92,24 @@
 		justify-content: space-between;
 		gap: var(--space-3);
 		margin-bottom: var(--space-7);
-		padding: var(--space-5) var(--space-6);
-		border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--color-border));
-		border-radius: var(--radius-lg);
-		background: color-mix(in srgb, var(--accent) 8%, var(--color-bg-raised));
+		padding: var(--card-pad);
 		color: var(--color-text);
-	}
-	.club:hover {
-		text-decoration: none;
-		border-color: var(--accent);
-	}
-	.club > span {
-		/* Lightened so the label keeps AA contrast on the accent-tinted card. */
-		color: color-mix(in srgb, var(--accent) 72%, var(--color-heading));
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: var(--tracking-label);
-		text-transform: uppercase;
+		/* The training home stands out: its ring starts in the accent (the
+		   shared hover ring still takes over on hover). */
+		box-shadow:
+			0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--color-border)),
+			var(--shadow-drop);
 	}
 	.club strong {
 		color: var(--color-heading);
-		font-family: var(--font-display);
-		font-size: var(--text-xl);
+		font-size: var(--heading-card);
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
+		line-height: var(--leading-heading);
 	}
 	.club small {
 		color: var(--color-text-muted);
+		font-size: var(--card-meta-size);
 	}
 	.others {
 		display: flex;

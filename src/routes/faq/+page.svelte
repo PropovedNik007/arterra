@@ -143,7 +143,8 @@
 		padding: var(--space-5) 0;
 		color: var(--color-heading);
 		font-size: var(--text-lg);
-		font-weight: 700;
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
 		line-height: 1.35;
 		list-style: none;
 		cursor: pointer;

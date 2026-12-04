@@ -13,7 +13,7 @@
 	.empty {
 		padding: clamp(2.5rem, 7vw, 5rem) clamp(1.25rem, 4vw, 3rem);
 		border: 1px dashed var(--color-border-strong);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-card);
 		text-align: center;
 	}
 	.icon {

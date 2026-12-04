@@ -1,9 +1,9 @@
 @import '@fontsource/fira-mono';
+@import '@fontsource/fira-mono/500.css';
 @import '@fontsource/hanken-grotesk/400.css';
 @import '@fontsource/hanken-grotesk/500.css';
 @import '@fontsource/hanken-grotesk/600.css';
 @import '@fontsource/hanken-grotesk/700.css';
-@import '@fontsource-variable/newsreader';
 @import './lib/design/tokens.css';
 
 *,
@@ -51,21 +51,31 @@ h4 {
 	margin-top: 0;
 	font-family: var(--font-display);
 	color: var(--color-heading);
-	font-weight: 500;
-	line-height: 1.05;
-	letter-spacing: -0.025em;
+	font-weight: var(--weight-heading);
+	line-height: var(--leading-heading);
+	letter-spacing: var(--tracking-snug);
 }
 
 h1 {
-	font-size: clamp(2.8rem, 7vw, 5.8rem);
+	font-size: var(--heading-page);
+	line-height: var(--leading-display);
+	letter-spacing: var(--tracking-tight);
 }
 
 h2 {
 	font-size: var(--heading-display);
+	letter-spacing: var(--tracking-tight);
 }
 
 h3 {
 	font-size: var(--heading-card);
+}
+
+/* An accent word inside a heading: the accent colour, never italic.
+   Article prose keeps ordinary emphasis. */
+:is(h1, h2, h3):not(.prose *) em {
+	font-style: normal;
+	color: var(--accent);
 }
 
 p {
@@ -203,6 +213,18 @@ textarea:focus-visible {
 	margin: 0;
 	font-size: var(--heading-section);
 }
+/* A small accent dot before the heading. ::before only: ::after is the
+   print nozzle bead (printReveal.js) and .section-head::after the rule. */
+.section-head h2::before {
+	content: '';
+	display: inline-block;
+	width: var(--dot-size-lg);
+	height: var(--dot-size-lg);
+	margin-right: var(--dot-gap-lg);
+	border-radius: 50%;
+	background: var(--accent);
+	vertical-align: 0.18em;
+}
 
 .section-head p {
 	margin: 0;
@@ -219,6 +241,94 @@ summary:focus-visible {
    Shared patterns. One spec each, used across pages and charts; components
    keep only their layout and state on top of these.
    ========================================================================== */
+
+/* --- Card surface. A rounded panel drawn with a 1px ring (a shadow, so it
+   never shifts layout) and a soft drop shadow. Add .tint for a diagonal
+   wash toward the section accent ([data-section] sets --accent), or
+   .tint-quiet where muted notes sit near the lower corner. Links and
+   .interactive surfaces lift and brighten their ring on hover.
+   Inside: .surface-head holds a .surface-title (small title with an accent
+   dot; .no-dot where an icon already leads) and a .surface-meta chip on
+   the right. Not named "card": printReveal.js and the G-code view treat
+   .card specially. The gradient is exposed as --tint-bg on the element so
+   a component can layer a glow over it. --- */
+.surface {
+	border-radius: var(--radius-card);
+	background: var(--color-bg-raised);
+	box-shadow: var(--shadow-ring);
+}
+.surface.tint,
+.surface.tint-quiet,
+.stat-list.boxed .stat {
+	--tint-bg: linear-gradient(
+		var(--card-tint-angle),
+		var(--color-bg-raised) var(--card-tint-stop),
+		color-mix(in srgb, var(--accent) var(--card-tint), var(--color-bg-raised))
+	);
+	background: var(--tint-bg);
+}
+.surface.tint-quiet,
+.stat-list.boxed .stat {
+	--card-tint: var(--card-tint-quiet);
+}
+a.surface,
+.surface.interactive {
+	transition:
+		transform var(--duration-base) ease,
+		box-shadow var(--duration-base) ease;
+}
+a.surface:hover,
+a.surface:focus-visible,
+.surface.interactive:hover,
+.surface.interactive:focus-within {
+	transform: translateY(var(--lift));
+	box-shadow:
+		0 0 0 1px color-mix(in srgb, var(--accent) 50%, var(--color-border-strong)),
+		var(--shadow-drop-hover);
+	text-decoration: none;
+}
+.surface-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--card-head-gap);
+	min-width: 0;
+}
+/* The title takes the free space, so any pills and the meta chip sit
+   together on the right. */
+.surface-head > :first-child {
+	margin-right: auto;
+}
+/* Lightened toward the heading colour so it keeps AA contrast on the
+   accent tint. */
+.surface-title {
+	display: flex;
+	align-items: center;
+	gap: var(--dot-gap);
+	min-width: 0;
+	margin: 0;
+	color: color-mix(in srgb, var(--accent) 72%, var(--color-heading));
+	font: var(--weight-heading) var(--card-title-size) / 1.3 var(--font-body);
+	letter-spacing: 0;
+}
+.surface-title::before {
+	content: '';
+	flex: none;
+	width: var(--dot-size);
+	height: var(--dot-size);
+	border-radius: 50%;
+	background: var(--accent);
+}
+.surface-title.no-dot::before {
+	content: none;
+}
+.surface-meta {
+	flex: none;
+	color: var(--color-text-muted);
+	font-size: var(--card-meta-size);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
 
 /* --- CV labels: a period ("2021 – 2023"), the "Current" badge and a
    language level, identical on Home and About. --- */
@@ -257,16 +367,15 @@ summary:focus-visible {
 .tag-chip {
 	display: inline-flex;
 	align-items: center;
-	padding: 0.3rem 0.65rem;
+	padding: 0.28rem 0.65rem;
 	border: 1px solid var(--color-border-strong);
 	border-radius: var(--radius-full);
 	color: var(--color-text);
-	font-size: var(--text-xs);
-	line-height: 1.3;
+	font: 500 var(--card-meta-size) / 1.3 var(--font-body);
 }
 /* Skill lists (Home and About): the same pill one step larger. */
 .tag-chip.md {
-	padding: 0.35rem 0.7rem;
+	padding: 0.35rem 0.75rem;
 	font-size: var(--text-sm);
 }
 .tag-chip.field {
@@ -304,8 +413,10 @@ a.tag-chip:hover {
 	text-decoration: none;
 }
 
-/* --- Headline numbers: label (dt) then value (dd), the value in the display
-   face. .boxed puts each in a raised tile. --- */
+/* --- Headline numbers: label (dt) then value (dd). Numbers are set in the
+   mono face (a <small> after the number is its unit, in the sans); a text
+   value (a place, a language name) adds .is-text. .boxed puts each in a
+   card tile. --- */
 .stat-list {
 	margin: 0;
 }
@@ -330,17 +441,26 @@ a.tag-chip:hover {
 	order: 2;
 	margin-top: var(--space-2);
 	color: var(--color-heading);
-	font-family: var(--font-display);
-	font-size: var(--text-2xl);
-	line-height: 1.1;
+	font: 500 var(--num-md) / 1.1 var(--font-mono);
+	letter-spacing: var(--tracking-num);
 	font-variant-numeric: tabular-nums;
 	overflow-wrap: anywhere;
+}
+.stat-value small {
+	margin-left: 0.3rem;
+	color: var(--color-text-muted);
+	font: 500 var(--num-unit) var(--font-body);
+	letter-spacing: 0;
+}
+.stat-value.is-text {
+	font: var(--weight-heading) var(--num-text) / 1.15 var(--font-body);
+	letter-spacing: var(--tracking-snug);
 }
 .stat-note {
 	order: 3;
 	margin-top: var(--space-2);
 	color: var(--color-text-muted);
-	font-size: var(--text-sm);
+	font-size: var(--card-meta-size);
 	line-height: 1.4;
 }
 .stat-list.boxed {
@@ -349,20 +469,19 @@ a.tag-chip:hover {
 	gap: var(--space-3);
 }
 .stat-list.boxed .stat {
-	padding: var(--space-4);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-lg);
-	background: var(--color-bg-raised);
+	padding: var(--card-pad);
+	border-radius: var(--radius-card);
+	box-shadow: var(--shadow-ring);
 }
 
 /* --- Chart surface and the "Show as table" fallback under every chart. --- */
 .chart-panel {
 	min-width: 0;
 	margin: 0;
-	padding: clamp(var(--space-4), 3vw, var(--space-5));
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-lg);
+	padding: var(--panel-pad);
+	border-radius: var(--radius-card);
 	background: var(--color-bg-raised);
+	box-shadow: var(--shadow-ring);
 }
 .data-details > summary {
 	width: fit-content;

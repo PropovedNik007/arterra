@@ -131,6 +131,8 @@
 		color: var(--color-heading);
 		font-family: var(--font-display);
 		font-size: var(--text-lg);
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
 	}
 	ul {
 		margin: 0;

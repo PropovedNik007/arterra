@@ -1533,10 +1533,9 @@
 		--panel-bg: color-mix(in srgb, var(--color-bg) 94%, transparent);
 		position: relative;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-card);
 		background: var(--graph-bg);
-		box-shadow: var(--shadow-card);
+		box-shadow: var(--shadow-ring);
 	}
 
 	/* ---------- header & toolbar */
@@ -1599,7 +1598,7 @@
 		padding: var(--space-1);
 		list-style: none;
 		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		background: var(--color-bg-elevated);
 		box-shadow: var(--shadow-card);
 	}
@@ -1777,7 +1776,7 @@
 		width: min(17rem, calc(100% - 1rem));
 		padding: var(--space-3) var(--space-4);
 		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-tooltip);
 		pointer-events: none;
@@ -1803,8 +1802,9 @@
 	.tip-title {
 		margin: 0;
 		color: var(--color-heading);
-		font-family: var(--font-display);
 		font-size: var(--text-lg);
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
 		line-height: 1.2;
 	}
 	.tip-excerpt {
@@ -1851,10 +1851,11 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: var(--space-5);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-tile);
 		background: var(--panel-bg);
-		box-shadow: var(--shadow-card);
+		box-shadow:
+			0 0 0 1px var(--color-border-strong),
+			var(--shadow-card);
 		backdrop-filter: blur(8px);
 	}
 	.panel h3 {
@@ -2035,7 +2036,7 @@
 
 	/* ---------- compact */
 	.compact {
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-card);
 	}
 	.compact .graph-head {
 		align-items: baseline;

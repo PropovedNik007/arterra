@@ -84,6 +84,7 @@
 	let channels = $derived([
 		{
 			path: '/projects',
+			section: 'projects',
 			number: '01',
 			title: 'Projects',
 			count: plural(data.counts.projects, 'project'),
@@ -91,6 +92,7 @@
 		},
 		{
 			path: '/diy',
+			section: 'diy',
 			number: '02',
 			title: 'DIY',
 			count: plural(data.counts.diy, 'note'),
@@ -98,6 +100,7 @@
 		},
 		{
 			path: '/sport',
+			section: 'sport',
 			number: '03',
 			title: 'Sport',
 			count: plural(data.counts.sport, 'note'),
@@ -107,6 +110,7 @@
 		},
 		{
 			path: '/insights',
+			section: 'insights',
 			number: '04',
 			title: 'Insights',
 			count: `${plural(graphCounts.field ?? 0, 'field')} · ${plural(graphCounts.org ?? 0, 'organisation')}`,
@@ -483,7 +487,7 @@
 							<div class="skill-grid">
 								{#each Object.entries(cv.skills) as [group, values], index (group)}
 									<article class="reveal" style:--reveal-shift={index % 2}>
-										<h3>{group}</h3>
+										<h3 class="surface-title">{group}</h3>
 										<ul>
 											{#each values as value (value)}<li class="tag-chip md">{value}</li>{/each}
 										</ul>
@@ -491,7 +495,7 @@
 								{/each}
 							</div>
 							<div class="languages">
-								<h3>Languages</h3>
+								<h3 class="surface-title">Languages</h3>
 								<ul>
 									{#each cv.languages as language (language.name)}
 										<li>{language.name} <span class="cv-level">{language.level}</span></li>
@@ -537,7 +541,7 @@
 		</div>
 		<div class="channel-grid reveal">
 			{#each channels as channel (channel.path)}
-				<a href={sitePath(channel.path)}>
+				<a class="surface tint-quiet" data-section={channel.section} href={sitePath(channel.path)}>
 					<span class="index-num">{channel.number}</span>
 					<h3>{channel.title}</h3>
 					<p>{channel.text}</p>
@@ -1165,22 +1169,30 @@
 		gap: var(--space-4);
 	}
 	/* Calm glass over the universe: nearly opaque, no blur (the canvas
-	   behind it redraws). */
+	   behind it redraws), no tint. The card radius and ring, with the ring
+	   drawn in the glass edge colour. */
+	.timeline-grid article,
+	.skill-grid article,
+	.languages {
+		border-radius: var(--radius-card);
+		background: var(--space-glass);
+		box-shadow:
+			0 0 0 1px var(--space-glass-border),
+			var(--shadow-drop);
+	}
 	.timeline-grid article,
 	.skill-grid article {
-		padding: var(--space-6);
-		border: 1px solid var(--space-glass-border);
-		border-radius: var(--radius-lg);
-		background: var(--space-glass);
+		padding: var(--card-pad);
 	}
-	.timeline-grid h3,
-	.skill-grid h3 {
+	.timeline-grid h3 {
 		margin: var(--space-4) 0 var(--space-2);
 		color: var(--color-heading);
 	}
+	/* The organisation: the card meta line, as on About. */
 	.timeline-grid b {
 		color: var(--color-text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--card-meta-size);
+		font-weight: 500;
 	}
 	.timeline-grid article {
 		display: flex;
@@ -1188,11 +1200,15 @@
 		align-items: flex-start;
 	}
 	.timeline-grid article.current {
-		border-color: color-mix(in srgb, var(--accent) 45%, var(--color-border));
+		box-shadow:
+			0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--color-border)),
+			var(--shadow-drop);
 	}
 	.timeline-grid p {
 		margin-bottom: 0;
 		color: var(--color-text);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 	}
 	.entry-link {
 		margin-top: auto;
@@ -1227,15 +1243,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-4) var(--space-6);
-		margin-top: var(--space-5);
-		padding: var(--space-5) var(--space-6);
-		border: 1px solid var(--space-glass-border);
-		border-radius: var(--radius-lg);
-		background: var(--space-glass);
-	}
-	.languages h3 {
-		margin: 0;
-		font-size: var(--text-lg);
+		margin-top: var(--space-4);
+		padding: var(--card-pad);
 	}
 	.languages ul {
 		display: flex;
@@ -1259,28 +1268,19 @@
 		border-block: 1px solid var(--color-border);
 		background: var(--color-bg-sunken);
 	}
+	/* One card per channel, each tinted toward its section's accent. */
 	.channel-grid {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		overflow: hidden;
+		gap: var(--space-4);
 	}
 	.channel-grid a {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		min-height: 13rem;
-		padding: var(--space-5);
-		border-right: 1px solid var(--color-border);
+		padding: var(--card-pad);
 		color: var(--color-text);
-	}
-	.channel-grid a:last-child {
-		border-right: 0;
-	}
-	.channel-grid a:hover {
-		background: var(--color-bg-raised);
-		text-decoration: none;
 	}
 	.channel-grid h3 {
 		margin: var(--space-6) 0 var(--space-3);
@@ -1289,22 +1289,27 @@
 	.channel-grid p {
 		margin: 0;
 		color: var(--color-text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 	}
 	.channel-grid .count {
 		margin-top: auto;
 		padding-top: var(--space-5);
 		padding-right: var(--space-5);
 		color: var(--color-heading);
-		font: 400 var(--text-xs) var(--font-mono);
-		letter-spacing: var(--tracking-label);
-		text-transform: uppercase;
+		/* Mono meta, untracked like every card meta line, so the longest
+		   count stays on one line beside the arrow on desktop (balanced if
+		   the four-column grid gets narrower). */
+		font: 400 var(--card-meta-size) var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		text-wrap: balance;
 	}
 	.channel-grid b {
 		position: absolute;
 		right: var(--space-5);
-		bottom: var(--space-5);
+		bottom: var(--space-4);
 		color: var(--accent);
+		line-height: 1;
 	}
 	@media (max-width: 1040px) {
 		.skills-layout {
@@ -1322,12 +1327,6 @@
 		.channel-grid {
 			grid-template-columns: 1fr 1fr;
 		}
-		.channel-grid a:nth-child(2) {
-			border-right: 0;
-		}
-		.channel-grid a:nth-child(-n + 2) {
-			border-bottom: 1px solid var(--color-border);
-		}
 	}
 	@media (max-width: 620px) {
 		.tab-flow {
@@ -1341,11 +1340,6 @@
 		}
 		.channel-grid a {
 			min-height: 10rem;
-			border-right: 0;
-			border-bottom: 1px solid var(--color-border);
-		}
-		.channel-grid a:last-child {
-			border-bottom: 0;
 		}
 		.section-heading {
 			align-items: start;

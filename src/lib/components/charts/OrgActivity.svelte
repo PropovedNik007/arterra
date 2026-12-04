@@ -179,7 +179,7 @@
 	{:else}
 		<figure class="chart-panel combined" aria-labelledby="{uid}-chart-title">
 			<figcaption>
-				<svelte:element this={sub} id="{uid}-chart-title" class="panel-title"
+				<svelte:element this={sub} id="{uid}-chart-title" class="panel-title surface-title"
 					>Last 24 months</svelte:element
 				>
 				<span class="panel-note"
@@ -336,7 +336,7 @@
 				{#if data.languages.length}
 					<figure class="chart-panel languages" aria-labelledby="{uid}-mix">
 						<figcaption>
-							<svelte:element this={`h${h + 2}`} id="{uid}-mix" class="panel-title"
+							<svelte:element this={`h${h + 2}`} id="{uid}-mix" class="panel-title surface-title"
 								>Language mix</svelte:element
 							>
 							<span class="panel-note"
@@ -399,8 +399,10 @@
 	.kpis {
 		margin-bottom: var(--space-5);
 	}
+	/* A month range: still mono, one step below the counts so it stays on
+	   one line in a tile; it can only wrap at spaces. */
 	.kpis .span {
-		font-size: var(--text-xl);
+		font-size: var(--num-sm);
 		overflow-wrap: normal;
 	}
 
@@ -408,14 +410,18 @@
 	figcaption {
 		margin-bottom: var(--space-4);
 	}
-	.panel-title,
+	/* Title look: .surface-title (app.css), shared by every chart panel. */
+	.panel-title {
+		margin: 0 0 var(--space-1);
+	}
 	.block-title {
 		display: block;
 		margin: 0 0 var(--space-1);
 		color: var(--color-heading);
 		font-family: var(--font-body);
 		font-size: var(--text-lg);
-		font-weight: 700;
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
 	}
 	.panel-note,
 	.block-note,
@@ -424,8 +430,11 @@
 		max-width: 46rem;
 		margin: 0;
 		color: var(--color-text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--card-meta-size);
 		line-height: 1.5;
+	}
+	.block-note {
+		font-size: var(--text-sm);
 	}
 	.footnote {
 		margin-top: var(--space-2);

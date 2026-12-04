@@ -53,7 +53,12 @@
 	let cta = $derived(item.section === 'projects' ? 'Read case study' : 'Read note');
 </script>
 
-<article class:featured class:lead class="card reveal drift-scope" data-section={item.section}>
+<article
+	class:featured
+	class:lead
+	class="card surface tint interactive reveal drift-scope"
+	data-section={item.section}
+>
 	{#if !lead}
 		<div class="cover">
 			{#if item.cover}
@@ -72,8 +77,8 @@
 		</div>
 	{/if}
 	<div class="body">
-		<div class="meta">
-			<span class="kicker">{kicker}</span>
+		<div class="surface-head">
+			<span class="surface-title" class:no-dot={Boolean(discipline)}>{kicker}</span>
 			{#if item.externalLink && item.externalLive}
 				<span class="live"
 					>Live<span class="visually-hidden"> site available</span><span aria-hidden="true">↗</span
@@ -81,7 +86,7 @@
 				>
 			{/if}
 			{#if dated}
-				<time datetime={item.date}>{formatNoteDate(item.date)}</time>
+				<time class="surface-meta" datetime={item.date}>{formatNoteDate(item.date)}</time>
 			{/if}
 		</div>
 		<svelte:element this={`h${headingLevel}`} class="title">
@@ -105,25 +110,13 @@
 		min-width: 0;
 		flex-direction: column;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
-		box-shadow: var(--shadow-card);
-		transition:
-			transform var(--duration-base) ease,
-			border-color var(--duration-base) ease;
 	}
-	/* The hover lift uses `transform`, the scroll reveal (app.css, .reveal)
+	/* Surface, tint, ring and hover lift come from app.css (.surface.tint
+	   .interactive). The lift uses `transform`, the scroll reveal (.reveal)
 	   the individual `translate` and `scale`, so the two compose. */
-	.card:hover,
-	.card:focus-within {
-		transform: translateY(var(--lift));
-		border-color: color-mix(in srgb, var(--accent) 55%, var(--color-border));
-	}
 	.cover {
 		aspect-ratio: 16 / 9;
 		overflow: hidden;
-		border-bottom: 1px solid var(--color-border);
 		background: var(--color-bg-sunken);
 	}
 	.cover img,
@@ -160,44 +153,31 @@
 	}
 	.cover-fallback span {
 		color: var(--accent);
-		font-family: var(--font-display);
-		font-size: 3rem;
+		font-family: var(--font-body);
+		font-size: var(--text-4xl);
 	}
 	.body {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
 		min-width: 0;
-		padding: var(--space-5);
+		padding: var(--card-pad);
 	}
-	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: var(--tracking-label);
-		text-transform: uppercase;
-	}
-	.kicker {
-		margin-right: auto;
-	}
+	/* Header row (app.css .surface-head): the kicker as the small title
+	   (a discipline kicker leads with its icon, so no dot), then the Live
+	   pill and the date chip on the right. */
 	.live {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
-		padding: 0.15rem 0.55rem;
+		padding: 0.12rem 0.55rem;
 		border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
 		border-radius: var(--radius-full);
 		color: var(--color-heading);
-	}
-	time {
-		color: var(--color-text-muted);
+		font: var(--weight-heading) var(--card-meta-size) / 1.3 var(--font-body);
 	}
 	.title {
-		margin: var(--space-4) 0 var(--space-3);
+		margin: var(--space-2) 0;
 		font-size: var(--heading-card);
 	}
 	.stretched {
@@ -227,7 +207,8 @@
 		margin: 0;
 		overflow: hidden;
 		color: var(--color-text);
-		font-size: var(--text-base);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 4;
 		line-clamp: 4;
@@ -236,17 +217,19 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
-		margin: var(--space-5) 0 0;
+		margin: var(--space-4) 0 0;
 		padding: 0;
 		list-style: none;
 	}
+	/* Lightened toward the heading colour: plain accent on its own tint
+	   falls under 4.5:1 for the sport red. */
 	.read {
 		align-self: flex-start;
 		margin-top: auto;
-		padding-top: var(--space-5);
-		color: var(--accent);
+		padding-top: var(--space-4);
+		color: color-mix(in srgb, var(--accent) 80%, var(--color-heading));
 		font-size: var(--text-sm);
-		font-weight: 700;
+		font-weight: var(--weight-heading);
 	}
 	.read span {
 		display: inline-block;
@@ -260,19 +243,20 @@
 	}
 	/* One step up from a card title, still below the section h2 above it. */
 	.featured .title {
-		font-size: clamp(1.5rem, 2.6vw, 2rem);
+		font-size: var(--heading-card-lg);
 	}
-	.lead {
+	/* The glow layers over the shared tint (--tint-bg, app.css). */
+	.card.lead {
 		background:
 			radial-gradient(
 				circle at 100% 0%,
 				color-mix(in srgb, var(--accent) 22%, transparent),
 				transparent 55%
 			),
-			var(--color-bg-raised);
+			var(--tint-bg);
 	}
 	.lead .body {
-		padding: clamp(1.5rem, 4vw, 3rem);
+		padding: var(--card-pad-lg);
 	}
 	.lead .excerpt {
 		max-width: 42rem;
@@ -286,11 +270,9 @@
 		.featured .cover {
 			aspect-ratio: auto;
 			min-height: 100%;
-			border-right: 1px solid var(--color-border);
-			border-bottom: 0;
 		}
 		.featured .body {
-			padding: var(--space-6);
+			padding: var(--card-pad-lg);
 		}
 		.featured .excerpt {
 			-webkit-line-clamp: 6;

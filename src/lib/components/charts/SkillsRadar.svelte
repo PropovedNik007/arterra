@@ -90,7 +90,7 @@
 
 <figure class="radar chart-panel">
 	<figcaption id={captionId}>
-		<strong>{title}</strong>
+		<strong class="surface-title">{title}</strong>
 		<span>Self-assessed, 0–{radar.max}. Higher is further from the centre.</span>
 	</figcaption>
 
@@ -242,14 +242,9 @@
 		display: grid;
 		gap: var(--space-1);
 	}
-	figcaption strong {
-		color: var(--color-heading);
-		font-size: var(--text-lg);
-		font-weight: 700;
-	}
 	figcaption span {
 		color: var(--color-text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--card-meta-size);
 	}
 
 	/* ---------- legend toggles */

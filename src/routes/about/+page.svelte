@@ -50,12 +50,12 @@
 			<dl class="facts stat-list">
 				<div class="stat reveal">
 					<dt class="stat-label">Based in</dt>
-					<dd class="stat-value">{cv.location}</dd>
+					<dd class="stat-value is-text">{cv.location}</dd>
 					<dd class="stat-note">Austria</dd>
 				</div>
 				<div class="stat reveal" style:--reveal-shift="1">
 					<dt class="stat-label">MSc Data Science</dt>
-					<dd class="stat-value">{msc.schoolShort}</dd>
+					<dd class="stat-value is-text">{msc.schoolShort}</dd>
 					<dd class="stat-note">{msc.period}</dd>
 				</div>
 				<div class="stat reveal" style:--reveal-shift="2">
@@ -129,7 +129,7 @@
 		<h2 id="about-education" class="visually-hidden">Education and recognition</h2>
 		<div class="education-grid">
 			{#each cv.education as entry, index (entry.id)}
-				<div class="reveal" style:--reveal-shift={index % 2}>
+				<div class="surface tint-quiet reveal" style:--reveal-shift={index % 2}>
 					<strong>{entry.degree}</strong><span>{entry.school} · {entry.period}</span>
 					{#if entry.note}<p>{entry.note}</p>{/if}
 					{#if entry.project}
@@ -144,7 +144,7 @@
 		<h3 class="subhead">Awards &amp; publication</h3>
 		<div class="education-grid recognition">
 			{#each cv.awards as award, index (award.id)}
-				<div class="reveal" style:--reveal-shift={index % 2}>
+				<div class="surface tint-quiet reveal" style:--reveal-shift={index % 2}>
 					<strong>{award.title}</strong><span>{award.period}</span>
 					<p>{award.detail}</p>
 					{#if award.project}
@@ -155,7 +155,10 @@
 				</div>
 			{/each}
 			{#each cv.publications as publication, index (publication.id)}
-				<div class="reveal" style:--reveal-shift={(cv.awards.length + index) % 2}>
+				<div
+					class="surface tint-quiet reveal"
+					style:--reveal-shift={(cv.awards.length + index) % 2}
+				>
 					<strong>Publication · {publication.venueShort}</strong><span
 						>{publication.venue} · pp. {publication.pages}</span
 					>
@@ -298,27 +301,32 @@
 		grid-template-columns: repeat(2, 1fr);
 		gap: var(--space-4);
 	}
-	.education-grid div {
-		padding: var(--space-5);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
+	.education-grid > div {
+		padding: var(--card-pad);
 	}
 	.education-grid strong,
 	.education-grid div > span {
 		display: block;
 	}
+	/* The card heading, the same as the Home Education cards. */
 	.education-grid strong {
 		color: var(--color-heading);
+		font-size: var(--heading-card);
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
+		line-height: var(--leading-heading);
 	}
 	.education-grid div > span {
-		margin-top: var(--space-2);
+		margin-top: var(--space-1);
 		color: var(--color-text-muted);
+		font-size: var(--card-meta-size);
+		font-variant-numeric: tabular-nums;
 	}
 	.education-grid p {
 		margin: var(--space-3) 0 0;
 		color: var(--color-text);
-		font-size: var(--text-sm);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 	}
 	.education-grid cite {
 		font-style: normal;

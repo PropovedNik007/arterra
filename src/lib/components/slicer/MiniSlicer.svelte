@@ -317,8 +317,8 @@
 		position: relative;
 		height: 420px;
 		overflow: hidden;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-ring);
 		background:
 			radial-gradient(ellipse at 50% 70%, var(--color-bg-raised), transparent 70%),
 			var(--color-bg-sunken);
@@ -398,7 +398,7 @@
 		margin: 0;
 		padding: var(--space-1) var(--space-3);
 		transform: translateX(-50%);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		/* A solid backing keeps the note at AA contrast over the moving view. */
 		background: color-mix(in srgb, var(--color-bg-sunken) 92%, transparent);
 		color: var(--color-text-muted);

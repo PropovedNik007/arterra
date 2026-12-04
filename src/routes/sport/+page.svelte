@@ -34,10 +34,13 @@
 		<ul class="discipline-grid">
 			{#each data.disciplines as discipline, index (discipline.id)}
 				<li class="reveal" style:--reveal-shift={index % 2}>
-					<a class:empty={!discipline.count} href={sitePath(discipline.path)}>
+					<a
+						class={discipline.count ? 'surface tint-quiet' : 'empty'}
+						href={sitePath(discipline.path)}
+					>
 						<span class="icon" aria-hidden="true">{discipline.icon}</span>
 						<div class="text">
-							<p class="count">
+							<p class="count surface-title no-dot">
 								{discipline.count
 									? `${discipline.count} published ${discipline.count === 1 ? 'note' : 'notes'}`
 									: 'Nothing published yet'}
@@ -87,20 +90,19 @@
 		gap: var(--space-5);
 		align-items: start;
 		min-height: 14rem;
-		padding: var(--space-6);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
+		padding: var(--card-pad);
 		color: var(--color-text);
+	}
+	/* Nothing published: an open outline (dashed, so a real border) rather
+	   than a card. */
+	.discipline-grid a.empty {
+		border: 1px dashed var(--color-border-strong);
+		border-radius: var(--radius-card);
 		transition:
 			transform var(--duration-base) ease,
 			border-color var(--duration-base) ease;
 	}
-	.discipline-grid a.empty {
-		border-style: dashed;
-		background: transparent;
-	}
-	.discipline-grid a:hover {
+	.discipline-grid a.empty:hover {
 		transform: translateY(var(--lift));
 		border-color: var(--accent);
 		text-decoration: none;
@@ -109,13 +111,10 @@
 		font-size: 2rem;
 		line-height: 1;
 	}
+	/* The card's small title row (.surface-title): the emoji icon already
+	   leads, so no dot. */
 	.count {
-		margin: 0 0 var(--space-4);
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: var(--tracking-label);
-		text-transform: uppercase;
+		margin: 0 0 var(--space-3);
 	}
 	.empty .count {
 		color: var(--color-text-muted);
@@ -127,6 +126,8 @@
 	.description {
 		margin: 0;
 		color: var(--color-text-muted);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 	}
 	.latest {
 		display: grid;
@@ -168,7 +169,6 @@
 		.discipline-grid a {
 			min-height: 0;
 			gap: var(--space-4);
-			padding: var(--space-5);
 		}
 	}
 </style>

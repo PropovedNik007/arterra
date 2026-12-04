@@ -38,9 +38,7 @@
 
 <header class:over-hero={overHero} class:scrolled={scrollY >= 48 || !isHome} class="site-header">
 	<div class="shell bar">
-		<a class="brand" href={sitePath('/')} aria-current={isHome ? 'page' : undefined}
-			>Artur Sogomonyan</a
-		>
+		<a class="brand" href={sitePath('/')} aria-current={isHome ? 'page' : undefined}>Artur Sogo</a>
 
 		<nav class="nav" aria-label="Primary">
 			<ul class="nav-links">
@@ -144,7 +142,8 @@
 		align-items: center;
 		gap: 0.6rem;
 		color: var(--color-heading);
-		font: 500 1.08rem var(--font-display);
+		font: var(--weight-heading) 1.08rem / 1.2 var(--font-display);
+		letter-spacing: var(--tracking-snug);
 		white-space: nowrap;
 		transition:
 			opacity var(--duration-fast) ease,

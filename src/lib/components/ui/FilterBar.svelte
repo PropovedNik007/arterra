@@ -138,9 +138,9 @@
 		gap: var(--space-5);
 		margin-bottom: var(--space-6);
 		padding: var(--space-5);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-card);
 		background: color-mix(in srgb, var(--color-bg-raised) 75%, transparent);
+		box-shadow: var(--shadow-ring);
 	}
 	.search label,
 	.label {

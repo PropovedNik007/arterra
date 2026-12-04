@@ -53,7 +53,7 @@
 		description="If you are working on an applied-AI product, a computer-vision pipeline, or a system that needs both model and interface thinking, send me the context."
 	/>
 	<div class="contact-layout">
-		<section class="message-card">
+		<section class="message-card surface tint-quiet">
 			<p class="eyebrow">A useful first message</p>
 			<h2>Three details are enough.</h2>
 			<ol>
@@ -89,7 +89,7 @@
 				>
 			</div>
 		</section>
-		<section class="channels" aria-label="Contact channels">
+		<section class="channels surface" aria-label="Contact channels">
 			{#each contacts as contact, index (contact.label)}
 				<a
 					class="reveal"
@@ -113,14 +113,8 @@
 		grid-template-columns: 1.1fr 0.9fr;
 		gap: var(--space-6);
 	}
-	.message-card,
-	.channels {
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
-	}
 	.message-card {
-		padding: clamp(2rem, 5vw, 4rem);
+		padding: var(--card-pad-lg);
 	}
 	.message-card h2 {
 		max-width: 12ch;
@@ -149,6 +143,8 @@
 	li p {
 		margin: 0.25rem 0 0;
 		color: var(--color-text-muted);
+		font-size: var(--card-body-size);
+		line-height: var(--card-body-leading);
 	}
 	/* Clip, not hide: overflow: hidden would make this a scroll container
 	   and capture the channels' view() reveal timelines (app.css, .reveal). */

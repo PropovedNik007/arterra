@@ -513,10 +513,10 @@
 	.sankey {
 		container-type: inline-size;
 		margin: 0;
-		padding: clamp(var(--space-4), 3vw, var(--space-5));
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		padding: var(--panel-pad);
+		border-radius: var(--radius-card);
 		background: var(--graph-bg);
+		box-shadow: var(--shadow-ring);
 		color: var(--color-text);
 	}
 
@@ -536,7 +536,7 @@
 		margin: 0;
 		padding: var(--space-6) var(--space-4);
 		border: 1px dashed var(--color-border-strong);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		color: var(--color-text-muted);
 		text-align: center;
 	}

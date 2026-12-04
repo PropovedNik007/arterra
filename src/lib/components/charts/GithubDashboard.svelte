@@ -215,7 +215,7 @@
 				<dt class="stat-label">
 					{data.top.languages.length > 1 ? 'Top languages' : 'Top language'}
 				</dt>
-				<dd class="stat-value lang-value">{data.top.languages.join(' & ') || '—'}</dd>
+				<dd class="stat-value is-text lang-value">{data.top.languages.join(' & ') || '—'}</dd>
 				<dd class="stat-note">
 					{#if data.top.languages.length > 1}
 						tied at {plural(data.top.repos, 'repo')} each, by primary language
@@ -243,7 +243,9 @@
 				<!-- Commit activity: year × month grid -->
 				<figure class="chart-panel activity" aria-labelledby={ids.activity}>
 					<figcaption id={ids.activity}>
-						<svelte:element this={sub} class="panel-title">Commits by month</svelte:element>
+						<svelte:element this={sub} class="panel-title surface-title"
+							>Commits by month</svelte:element
+						>
 						<span class="panel-note"
 							>{plural(data.commits, 'commit')} across {plural(data.grid.rows.length, 'year')}. Each
 							square is one month; brighter means more commits.</span
@@ -371,7 +373,7 @@
 				<!-- Languages -->
 				<figure class="chart-panel languages" aria-labelledby={ids.languages}>
 					<figcaption id={ids.languages}>
-						<svelte:element this={sub} class="panel-title">Languages</svelte:element>
+						<svelte:element this={sub} class="panel-title surface-title">Languages</svelte:element>
 						<span class="panel-note"
 							>Own repositories by primary language. Byte share is secondary context: notebook
 							outputs and generated files inflate byte counts.</span
@@ -441,7 +443,8 @@
 				<!-- Repositories created per year -->
 				<figure class="chart-panel created" aria-labelledby={ids.created}>
 					<figcaption id={ids.created}>
-						<svelte:element this={sub} class="panel-title">New repositories per year</svelte:element
+						<svelte:element this={sub} class="panel-title surface-title"
+							>New repositories per year</svelte:element
 						>
 						<span class="panel-note"
 							>{plural(createdTotal, 'own repository', 'own repositories')}, by creation date.</span
@@ -505,7 +508,7 @@
 
 				<!-- Most active repositories -->
 				<section class="chart-panel repos" aria-labelledby="{uid}-repos">
-					<svelte:element this={sub} id="{uid}-repos" class="panel-title"
+					<svelte:element this={sub} id="{uid}-repos" class="panel-title surface-title"
 						>Most active repositories</svelte:element
 					>
 					<p class="panel-note">Ranked by commits counted above.</p>
@@ -600,9 +603,6 @@
 	.kpis {
 		margin-bottom: var(--space-5);
 	}
-	.kpis .lang-value {
-		font-size: var(--text-xl);
-	}
 
 	/* ---------------------------------------------------------------- panels */
 	.panels {
@@ -624,12 +624,9 @@
 	figcaption {
 		margin-bottom: var(--space-4);
 	}
+	/* Title look: .surface-title (app.css), shared by every chart panel. */
 	.panel-title {
 		margin: 0 0 var(--space-1);
-		color: var(--color-heading);
-		font-family: var(--font-body);
-		font-size: var(--text-lg);
-		font-weight: 700;
 	}
 	.panel-note,
 	.footnote,
@@ -637,7 +634,7 @@
 		display: block;
 		margin: 0;
 		color: var(--color-text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--card-meta-size);
 		line-height: 1.5;
 	}
 	.repos > .panel-note {

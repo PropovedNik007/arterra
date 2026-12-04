@@ -173,14 +173,15 @@
 			<ul class="related-list">
 				{#each context.related as related (related.id)}
 					<li>
-						<a href={related.href ? sitePath(related.href) : undefined}>
+						<a class="surface tint-quiet" href={related.href ? sitePath(related.href) : undefined}>
 							{#if related.cover}
 								<img src={staticPath(related.cover)} alt="" loading="lazy" decoding="async" />
 							{:else}
 								<span class="thumb" aria-hidden="true">↗</span>
 							{/if}
 							<span class="related-text">
-								{#if related.subtitle}<small>{related.subtitle}</small>{/if}
+								{#if related.subtitle}<small class="surface-title no-dot">{related.subtitle}</small
+									>{/if}
 								<strong>{related.label}</strong>
 								<span class="shared">
 									{related.shared.length
@@ -282,9 +283,9 @@
 		/* A fixed frame keeps rows even and avoids layout shift; contain shows
 		   the whole image (plots and square renders are never cropped). */
 		aspect-ratio: 4 / 3;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-tile);
 		background: var(--color-bg-raised);
+		box-shadow: var(--shadow-ring);
 		object-fit: contain;
 	}
 	.gallery figcaption {
@@ -303,8 +304,8 @@
 		max-height: 38rem;
 		margin-inline: auto;
 		margin-bottom: clamp(3rem, 7vw, 6rem);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-xl);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-ring);
 		object-fit: contain;
 	}
 	.article-grid {
@@ -345,7 +346,7 @@
 		overflow-x: auto;
 		padding: var(--space-5);
 		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		background: var(--color-bg-sunken);
 	}
 	aside {
@@ -414,35 +415,24 @@
 		grid-template-columns: 4.5rem minmax(0, 1fr);
 		gap: var(--space-4);
 		align-items: start;
-		padding: var(--space-4);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-raised);
+		padding: var(--card-pad);
 		color: var(--color-text);
-		transition:
-			transform var(--duration-base) ease,
-			border-color var(--duration-base) ease;
-	}
-	.related-list a:hover {
-		transform: translateY(var(--lift));
-		border-color: color-mix(in srgb, var(--accent) 55%, var(--color-border));
-		text-decoration: none;
 	}
 	.related-list img,
 	.thumb {
 		width: 4.5rem;
 		aspect-ratio: 1;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-tile);
 		object-fit: cover;
 		background: var(--color-bg-sunken);
+		box-shadow: 0 0 0 1px var(--color-border);
 	}
 	.thumb {
 		display: grid;
 		place-items: center;
 		color: var(--accent);
-		font-family: var(--font-display);
-		font-size: 1.6rem;
+		font-family: var(--font-body);
+		font-size: var(--text-xl);
 	}
 	.related-text {
 		display: grid;
@@ -450,22 +440,18 @@
 		min-width: 0;
 		line-height: 1.35;
 	}
-	.related-text small {
-		color: var(--accent);
-		font-size: var(--text-xs);
-		font-weight: 700;
-		letter-spacing: var(--tracking-label);
-		text-transform: uppercase;
-	}
+	/* The subtitle is the card's small title row (.surface-title); the
+	   thumbnail leads, so no dot. A list row: the compact card heading. */
 	.related-text strong {
 		color: var(--color-heading);
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		font-weight: 500;
+		font-family: var(--font-body);
+		font-size: var(--heading-card-compact);
+		font-weight: var(--weight-heading);
+		letter-spacing: var(--tracking-snug);
 	}
 	.shared {
 		color: var(--color-text-muted);
-		font-size: var(--text-xs);
+		font-size: var(--card-meta-size);
 	}
 	.connects {
 		margin-top: var(--space-8);

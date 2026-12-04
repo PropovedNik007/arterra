@@ -2,8 +2,10 @@
 	/* Sticky header height; pages that tuck content under it (Home hero, sticky
 	   tabs) read this instead of hard-coding it. Wraps to two rows ≤1040px. */
 	--header-h: 4.5rem;
-	--font-display: 'Newsreader Variable', Georgia, serif;
 	--font-body: 'Hanken Grotesk', system-ui, sans-serif;
+	/* Headings share the body sans; the role is kept so heading rules can
+	   still name their face. */
+	--font-display: var(--font-body);
 	--font-mono: 'Fira Mono', monospace;
 
 	--space-1: 0.25rem;
@@ -40,10 +42,17 @@
 	   card: a heading inside a card or under a section heading;
 	   page-compact: the data-heavy Insights intro, kept short on purpose so
 	   the graph starts near the fold. */
-	--heading-display: clamp(2rem, 4vw, 3.25rem);
-	--heading-section: clamp(1.6rem, 3vw, 2.2rem);
-	--heading-card: clamp(1.3rem, 2vw, 1.7rem);
-	--heading-page-compact: clamp(2.2rem, 4.6vw, 3.6rem);
+	--heading-display: clamp(1.75rem, 3.4vw, 2.75rem);
+	--heading-section: clamp(1.4rem, 2.2vw, 1.75rem);
+	--heading-card: clamp(1.15rem, 1.6vw, 1.375rem);
+	--heading-page-compact: clamp(2rem, 4vw, 3rem);
+	/* page: the h1 at the top of every page (PageIntro, articles). */
+	--heading-page: clamp(2.25rem, 5vw, 3.75rem);
+	--weight-heading: 600;
+	--leading-heading: 1.15;
+	--leading-display: 1.1;
+	--tracking-snug: -0.01em;
+	--tracking-tight: -0.02em;
 
 	/* Letter-spacing for uppercase text: small labels (dt, th, card meta,
 	   chip meta) and the eyebrow above a heading. */
@@ -166,6 +175,57 @@
 	/* Scroll depth: how far a far-off layer sinks as the page scrolls
 	   (MountainsBackdrop's .scroll-drift distance, app.css). */
 	--depth-near: 40px;
+
+	/* Card type scale, one set for every card on every page: the small
+	   title row, the card heading (--heading-card; --heading-card-lg on a
+	   featured card, --heading-card-compact in a thumbnail list row), its
+	   meta line, body copy, and headline numbers (Fira Mono, with a smaller
+	   sans unit after them). --num-sm is for a long value such as a month
+	   range; --num-text sizes a word value (a place, a language) so it
+	   scales with the numbers beside it. */
+	--card-title-size: 0.8125rem;
+	--card-meta-size: var(--text-xs);
+	--card-body-size: 0.9375rem;
+	--card-body-leading: 1.55;
+	--heading-card-lg: clamp(1.35rem, 2vw, 1.65rem);
+	--heading-card-compact: var(--text-md);
+	--num-md: clamp(1.35rem, 2.4vw, 1.8rem);
+	--num-sm: calc(var(--num-md) * 0.75);
+	--num-text: calc(var(--num-md) * 0.9);
+	--num-unit: var(--text-sm);
+	--tracking-num: -0.03em;
+	/* The small accent dot before a card title (and, one step larger,
+	   before a section heading), and the gaps in a card's header row. */
+	--dot-size: 0.5rem;
+	--dot-gap: 0.45rem;
+	--dot-size-lg: 0.5625rem;
+	--dot-gap-lg: 0.6rem;
+	--card-head-gap: var(--space-1) 0.625rem;
+
+	/* Card surface (.surface in app.css): a large radius, a 1px ring drawn
+	   as a shadow instead of a border, a soft drop shadow, and a diagonal
+	   tint toward the section accent. Anything built from --accent (the
+	   tint gradient, the hover ring, the title colour) lives in the app.css
+	   classes, not here: a token would resolve the :root accent once and
+	   lose the [data-section] one.
+	   Padding: --card-pad for every card; --card-pad-lg only for
+	   page-scale panels (a featured or lead card, the contact message);
+	   --panel-pad for chart panels. */
+	--radius-card: 1.375rem;
+	--radius-tile: 0.875rem;
+	--card-pad: 1.0625rem 1.25rem;
+	--card-pad-lg: clamp(1.25rem, 3vw, 2rem);
+	--panel-pad: clamp(var(--space-4), 3vw, 1.25rem);
+	--shadow-drop: 0 2px 14px rgb(0 0 0 / 0.28);
+	--shadow-drop-hover: 0 10px 28px -8px rgb(0 0 0 / 0.5);
+	--shadow-ring: 0 0 0 1px var(--color-border), var(--shadow-drop);
+	/* Tint strength: 10% for cards whose muted text sits in the upper half;
+	   6% (quiet) where muted notes reach the tinted corner, which keeps
+	   --color-text-muted at 4.5:1 or better there. */
+	--card-tint: 10%;
+	--card-tint-quiet: 6%;
+	--card-tint-angle: 160deg;
+	--card-tint-stop: 42%;
 }
 
 [data-section='projects'] {
