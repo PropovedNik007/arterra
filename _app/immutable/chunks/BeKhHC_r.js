@@ -1,0 +1,1 @@
+import{n as e,t}from"./-Rt-QQ7t.js";function n(t){return e(t.replace(/^\//,``))}function r(e){return t(e.replace(/^\//,``))}export{r as n,n as t};
