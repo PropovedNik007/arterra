@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const file = join(root, 'build', '404.html');
 // Same base as vite.config.ts for a production build.
-const base = process.env.BASE_PATH ?? '/arterra';
+const base = process.env.BASE_PATH ?? '';
 const MARK = 'data-static-404';
 
 if (!existsSync(file)) {

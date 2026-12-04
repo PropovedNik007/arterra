@@ -4,7 +4,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 
 const dev = process.argv.includes('dev');
-const base = (dev ? '' : (process.env.BASE_PATH ?? '/arterra')) as '' | `/${string}`;
+const base = (dev ? '' : (process.env.BASE_PATH ?? '')) as '' | `/${string}`;
 
 export default defineConfig({
 	plugins: [

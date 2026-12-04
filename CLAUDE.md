@@ -1,7 +1,7 @@
 # Portfolio repository rules
 
 This repository is Artur Sogomonyan's public, English-only portfolio. It is a
-static SvelteKit site deployed under `/arterra` on GitHub Pages. `AGENTS.md` and
+static SvelteKit site deployed to GitHub Pages at https://sogo.am. `AGENTS.md` and
 `CLAUDE.md` intentionally carry the same guidance so every coding agent follows
 the same public-content boundary.
 
@@ -25,7 +25,7 @@ the same public-content boundary.
 - Project, DIY, and sport detail pages must be prerenderable. Do not add
   runtime filesystem APIs or server-only endpoints to serve Markdown.
 - Use `$app/paths` (`base`) for route and static-asset URLs so local development
-  and the GitHub Pages `/arterra` base path both work.
+  and any `BASE_PATH` prefix both work (production uses none).
 - The current primary design is dark-only. `/retro` preserves the older
   starfield portfolio identity.
 
@@ -47,7 +47,7 @@ Before declaring a change complete, run:
 npm run test
 npm run check
 npm run lint
-BASE_PATH=/arterra npm run build
+npm run build
 npm audit
 ```
 

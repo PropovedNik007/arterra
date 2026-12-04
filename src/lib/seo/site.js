@@ -1,15 +1,15 @@
 /**
  * Public site identity shared by structured data, the sitemap, and llms.txt.
  *
- * The production site always lives under `/arterra` on GitHub Pages, so these
- * absolute URLs are constants rather than derived from `base` (which is
- * relative during prerender and empty in development).
+ * The production site lives at the root of https://sogo.am (GitHub Pages with
+ * a custom domain), so these absolute URLs are constants rather than derived
+ * from `base` (which is relative during prerender and empty in development).
  */
 
 import { cv } from '../content/cv.js';
 
-export const SITE_ORIGIN = 'https://propovednik007.github.io';
-export const SITE_URL = `${SITE_ORIGIN}/arterra`;
+export const SITE_ORIGIN = 'https://sogo.am';
+export const SITE_URL = SITE_ORIGIN;
 
 /** City part of `cv.location`, in case it ever carries a country suffix. */
 export const CITY = cv.location.split(',')[0].trim();

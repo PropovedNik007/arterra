@@ -25,9 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The site is served from the root of the custom domain (static/CNAME),
+      # so the build uses no base path.
       - name: Build site
-        env:
-          BASE_PATH: '/${{ github.event.repository.name }}' # Set the correct base path
         run: |
           npm run build
 

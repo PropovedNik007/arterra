@@ -105,7 +105,6 @@
 	<meta property="og:site_name" content="Artur Sogomonyan" />
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="theme-color" content="#151514" />
-	<!-- robots.txt under /arterra is not read by crawlers, so advertise the sitemap here too. -->
 	<link rel="sitemap" type="application/xml" href={absoluteUrl('/sitemap.xml')} />
 	{@html jsonLdScript(siteSchema)}
 </svelte:head>
